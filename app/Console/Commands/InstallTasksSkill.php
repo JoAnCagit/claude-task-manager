@@ -30,9 +30,12 @@ class InstallTasksSkill extends Command
         $existed = File::isDirectory($target);
         File::ensureDirectoryExists($target);
 
+        // Barras normales también en Windows: la skill es un script de bash (Git Bash) y C:/... funciona allí.
+        $appDir = str_replace('\\', '/', base_path());
+
         foreach (File::files($source) as $file) {
             $path = $target.DIRECTORY_SEPARATOR.$file->getFilename();
-            File::put($path, str_replace(self::APP_DIR_PLACEHOLDER, base_path(), $file->getContents()));
+            File::put($path, str_replace(self::APP_DIR_PLACEHOLDER, $appDir, $file->getContents()));
 
             if ($file->getExtension() === 'sh') {
                 File::chmod($path, 0755);
@@ -40,7 +43,7 @@ class InstallTasksSkill extends Command
         }
 
         $this->info(($existed ? 'Skill actualizada' : 'Skill instalada')." en {$target}");
-        $this->line('Apunta a esta aplicación: '.base_path());
+        $this->line('Apunta a esta aplicación: '.$appDir);
         $this->line('En Claude Code, desde cualquier proyecto: /tareas-pendientes');
 
         if ((new ExecutableFinder)->find('mysql') === null) {

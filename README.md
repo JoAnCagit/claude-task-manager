@@ -72,7 +72,9 @@ El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](
 
 - PHP 8.3 o superior y Composer
 - MySQL 8 o MariaDB
-- `bash` y el cliente `mysql`, para la skill de Claude Code
+- `bash` y el cliente `mysql`, para la skill de Claude Code (en Windows, `bash` lo pone Git Bash)
+
+Funciona en Linux, macOS y Windows. Los pasos de Windows que cambian están en [Instalación en Windows](#instalación-en-windows).
 
 ## Instalación
 
@@ -106,6 +108,28 @@ php artisan schedule:work
 php artisan queue:work
 ```
 
+### Instalación en Windows
+
+Los comandos de arriba son los mismos en PowerShell. Solo cambia cómo se preparan PHP, MySQL y la skill:
+
+1. **PHP y Composer:** instálalos con el instalador oficial de Laravel, desde PowerShell:
+
+   ```powershell
+   Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
+   ```
+
+   Cierra y vuelve a abrir la terminal después. También sirven [Laravel Herd](https://herd.laravel.com/windows) o Laragon, si ya los usas.
+
+2. **MySQL:** instala [MySQL Community Server](https://dev.mysql.com/downloads/installer/) y añade su carpeta `bin` al `PATH` de Windows (por ejemplo `C:\Program Files\MySQL\MySQL Server 8.4\bin`). Así `mysql` y `mysqldump` funcionan desde cualquier terminal: la skill usa `mysql` y las copias de seguridad usan `mysqldump`. Compruébalo con `mysql --version`.
+
+3. **Instalación:** sigue los pasos de arriba en PowerShell. `php artisan storage:link` no necesita permisos de administrador: en Windows crea un enlace de tipo *junction*.
+
+4. **Skill de Claude Code:** Claude Code en Windows necesita [Git for Windows](https://git-scm.com/downloads/win), que trae Git Bash, y la skill se ejecuta con él. Instálala desde PowerShell con `php artisan tasks:install-skill`: se copia en `%USERPROFILE%\.claude\skills\tareas-pendientes`. El resto funciona igual.
+
+5. **Avisos y copias:** deja abiertas dos terminales con `php artisan schedule:work` y `php artisan queue:work`. La [guía de despliegue](doc/DESPLIEGUE.md) es para servidores Linux.
+
+Si prefieres, también puedes usar [WSL](https://learn.microsoft.com/windows/wsl/install) y seguir los pasos de Linux.
+
 ## Configuración
 
 Las variables están en [`.env.example`](.env.example). Las más importantes:
@@ -133,9 +157,64 @@ Ejecución manual: `php artisan tasks:send-digest` (con `--organization=ID` y `-
 
 ## Copias de seguridad
 
-- `php artisan backup:run`: copia comprimida de la base de datos (`mysqldump`), verificada, con borrado de las antiguas. Se programa a diario.
-- `php artisan backup:verify [archivo] [--full]`: comprueba una copia; con `--full` la restaura en una base temporal y cuenta registros. Se programa cada semana.
-- `php artisan backup:restore [archivo] [--force]`: restaura una copia sobre la base actual. Es destructivo y pide confirmación.
+Las copias se hacen con `mysqldump`, van comprimidas y se comprueban al crearlas. Los comandos son los mismos en Linux, macOS y Windows (en Windows, `mysql` y `mysqldump` tienen que estar en el `PATH`).
+
+### Dónde se guardan
+
+Por defecto, dentro de la carpeta de la aplicación, en `storage/app/private/backups/`:
+
+| Sistema | Ruta de ejemplo |
+| --- | --- |
+| Linux | `/home/tu-usuario/claude-task-manager/storage/app/private/backups/` |
+| macOS | `/Users/tu-usuario/claude-task-manager/storage/app/private/backups/` |
+| Windows | `C:\Users\tu-usuario\claude-task-manager\storage\app\private\backups\` |
+
+- **Nombre de cada copia:** `claude-task-manager-AAAAMMDD-HHMMSS.sql.gz`, con la fecha y la hora en UTC.
+- **Otra carpeta:** cámbiala con `BACKUP_PATH` en `.env`, por ejemplo `BACKUP_PATH=/mnt/externo/copias` o `BACKUP_PATH=D:\Copias\tareas`.
+- **Guarda una copia fuera del equipo.** Si las copias están en el mismo disco que la base de datos, no te protegen si se estropea el disco. Llévalas de vez en cuando a otro disco o a la nube.
+- **Guarda también el archivo `.env`.** No va en las copias, y su `APP_KEY` hace falta para leer los datos cifrados.
+
+### Hacer una copia
+
+**Automática:** cada día a las 2:00 en la zona horaria de `APP_TIMEZONE` (se cambia con `BACKUP_TIME`). Solo se hace si el programador está en marcha (`php artisan schedule:work`, o el servicio en producción). Al terminar borra las copias de más de 14 días (`BACKUP_KEEP_DAYS`), pero conserva siempre la más reciente.
+
+**A mano:**
+
+```bash
+php artisan backup:run
+```
+
+### Comprobar una copia
+
+```bash
+php artisan backup:verify                 # comprueba la más reciente
+php artisan backup:verify --full          # además, la restaura en una base temporal y cuenta registros
+php artisan backup:verify <archivo>       # comprueba una copia concreta
+```
+
+`--full` crea y borra una base temporal llamada `<tu_base>_restore_test`, así que el usuario de MySQL necesita permiso para crearla. Se ejecuta sola cada domingo a las 3:30.
+
+### Restaurar
+
+La restauración **reemplaza todos los datos actuales** con los de la copia.
+
+```bash
+php artisan backup:restore                # restaura la copia más reciente
+php artisan backup:restore <archivo>      # restaura una copia concreta
+php artisan optimize:clear
+```
+
+Por ejemplo: `php artisan backup:restore storage/app/private/backups/claude-task-manager-20261201-020000.sql.gz`. En Windows la ruta puede escribirse con `\` o con `/`.
+
+Antes de restaurar, el comando:
+
+1. **Comprueba la copia.** Si no es válida, no toca nada.
+2. **Pide confirmación.** Con `--force` no la pide, para usarlo en scripts.
+3. **Guarda una copia del estado actual** con el nombre `claude-task-manager-AAAAMMDD-HHMMSS-antes-de-restaurar.sql.gz` y muestra el comando para deshacer la restauración.
+
+Si la base de datos actual está dañada y no se puede copiar, el comando lo avisa y no restaura. En ese caso, repítelo con `--sin-copia`.
+
+En producción, conviene poner antes la aplicación en mantenimiento (`php artisan down`, y `php artisan up` al terminar). La [guía de despliegue](doc/DESPLIEGUE.md#restaurar-una-copia) explica también cómo restaurar en un servidor nuevo.
 
 ## Despliegue
 
@@ -150,7 +229,7 @@ La guía de producción (Nginx con HTTPS, servicios systemd para la cola y el pr
 
 ```bash
 php artisan test
-vendor/bin/pint
+php vendor/bin/pint
 ```
 
 Los estilos de las vistas personalizadas van en línea, porque el CSS compilado de Filament no incluye las clases de Tailwind que él no usa.

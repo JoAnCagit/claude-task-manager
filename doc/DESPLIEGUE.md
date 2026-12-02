@@ -212,13 +212,13 @@ TU-USUARIO ALL=(root) NOPASSWD: /bin/systemctl restart claude-task-manager-queue
 ls -1 storage/app/private/backups/
 php artisan backup:verify --full storage/app/private/backups/claude-task-manager-AAAAMMDD-HHMMSS.sql.gz
 
-# 2. Restaura (pide confirmación; reemplaza TODOS los datos actuales)
+# 2. Restaura (pide confirmación, guarda antes una copia del estado actual y reemplaza TODOS los datos)
 php artisan down
 php artisan backup:restore storage/app/private/backups/claude-task-manager-AAAAMMDD-HHMMSS.sql.gz
 php artisan optimize:clear && php artisan up
 ```
 
-Sin argumento, `backup:restore` usa la copia más reciente. Ante un servidor nuevo: instala todo (pasos 1-5), copia el `.env` y la carpeta de copias, y ejecuta `php artisan migrate --force` seguido de `backup:restore`.
+Sin argumento, `backup:restore` usa la copia más reciente. Antes de restaurar guarda el estado actual como `…-antes-de-restaurar.sql.gz` y muestra el comando para deshacerlo; si la base está dañada y no se puede copiar, usa `--sin-copia`. Ante un servidor nuevo: instala todo (pasos 1-5), copia el `.env` y la carpeta de copias, y ejecuta `php artisan migrate --force` seguido de `backup:restore`.
 
 **Prueba la restauración** al desplegar y después de cada cambio importante del sistema: `php artisan backup:run && php artisan backup:verify --full` debe mostrar los conteos de organizaciones, proyectos y tareas.
 
