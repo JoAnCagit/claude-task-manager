@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use RuntimeException;
@@ -17,6 +18,15 @@ class DatabaseBackup
 
     /** Prefijos de copias hechas antes de renombrar la aplicación: se siguen listando y rotando. */
     public const LEGACY_PREFIXES = ['mis-proyectos-'];
+
+    /** Sufijo de las copias hechas desde la página «Base de datos». */
+    public const SUFFIX_MANUAL = 'manual';
+
+    /** Sufijo de la copia del estado actual que se guarda antes de restaurar otra. */
+    public const SUFFIX_SAFETY = 'antes-de-restaurar';
+
+    /** Sufijo de las copias subidas desde otro equipo o instalación. */
+    public const SUFFIX_UPLOADED = 'subida';
 
     public function directory(): string
     {
@@ -34,9 +44,7 @@ class DatabaseBackup
      */
     public function create(?string $suffix = null): string
     {
-        if (! is_dir($this->directory()) && ! mkdir($this->directory(), 0700, true) && ! is_dir($this->directory())) {
-            throw new RuntimeException("No se pudo crear la carpeta de copias: {$this->directory()}");
-        }
+        $this->ensureDirectory();
 
         $driver = $this->driver();
         $extension = match ($driver) {
@@ -81,6 +89,95 @@ class DatabaseBackup
         return $this->list()[0] ?? null;
     }
 
+    /**
+     * Ruta de la copia con ese nombre de archivo. Solo acepta copias de la carpeta de copias:
+     * un nombre con rutas («../») o de otro archivo devuelve null.
+     */
+    public function find(string $name): ?string
+    {
+        foreach ($this->list() as $file) {
+            if (basename($file) === $name) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Añade a la lista una copia traída de otro lugar. Se guarda como «…-subida», con la fecha de su nombre
+     * original si la tiene (la de cuando se hizo) o, si no, la de ahora. Se rechaza si no es válida
+     * o es de otro motor de base de datos.
+     *
+     * @param  string  $path  Archivo subido (temporal).
+     * @param  string  $originalName  Nombre con el que se subió; solo se usa su extensión y su fecha.
+     */
+    public function import(string $path, string $originalName): string
+    {
+        $originalName = strtolower(basename($originalName));
+        $extension = match (true) {
+            str_ends_with($originalName, '.sql.gz') => 'sql.gz',
+            str_ends_with($originalName, '.sqlite.gz') => 'sqlite.gz',
+            default => throw new RuntimeException('El archivo tiene que ser una copia comprimida: .sql.gz (MySQL) o .sqlite.gz (SQLite).'),
+        };
+        $this->assertSameEngine('copia.'.$extension);
+
+        $stamp = now()->utc()->format('Ymd-His');
+        if (preg_match('/(\d{8}-\d{6})/', $originalName, $m)) {
+            $date = CarbonImmutable::createFromFormat('Ymd-His', $m[1], 'UTC');
+            $stamp = $date && $date->format('Ymd-His') === $m[1] ? $m[1] : $stamp;
+        }
+
+        $this->ensureDirectory();
+        $target = $this->directory().'/'.self::PREFIX.$stamp.'-'.self::SUFFIX_UPLOADED.'.'.$extension;
+
+        if (file_exists($target)) {
+            throw new RuntimeException('Esa copia ya está en la lista: '.basename($target));
+        }
+
+        if (! copy($path, $target)) {
+            throw new RuntimeException('No se pudo guardar la copia en la carpeta de copias.');
+        }
+
+        chmod($target, 0600);
+
+        try {
+            $this->verify($target);
+        } catch (\Throwable $e) {
+            @unlink($target);
+
+            throw $e;
+        }
+
+        return $target;
+    }
+
+    public function delete(string $name): void
+    {
+        $file = $this->find($name) ?? throw new RuntimeException("No existe la copia: {$name}");
+
+        if (! unlink($file)) {
+            throw new RuntimeException("No se pudo borrar la copia: {$name}");
+        }
+    }
+
+    /**
+     * Fecha (UTC, tomada del nombre) y sufijo de una copia: null si no lo tiene (copia diaria o de backup:run).
+     *
+     * @return array{date: CarbonImmutable|null, suffix: string|null}
+     */
+    public function describe(string $file): array
+    {
+        if (! preg_match('/(\d{8}-\d{6})(?:-([a-z0-9-]+))?\.(?:sql|sqlite)\.gz$/', basename($file), $m)) {
+            return ['date' => null, 'suffix' => null];
+        }
+
+        return [
+            'date' => CarbonImmutable::createFromFormat('Ymd-His', $m[1], 'UTC') ?: null,
+            'suffix' => ($m[2] ?? '') !== '' ? $m[2] : null,
+        ];
+    }
+
     public function prune(): int
     {
         $limit = now()->subDays(max(1, (int) config('backup.keep_days', 14)))->getTimestamp();
@@ -122,6 +219,7 @@ class DatabaseBackup
 
         $head = '';
         $tail = '';
+        $pending = '';
         $handle = gzopen($file, 'rb');
 
         while (! gzeof($handle)) {
@@ -131,8 +229,17 @@ class DatabaseBackup
             }
             $head = strlen($head) < 4 << 20 ? $head.$chunk : $head;
             $tail = substr($tail.$chunk, -512);
+
+            // Se revisan solo líneas completas; la última, a medias, espera al siguiente trozo.
+            $text = $pending.$chunk;
+            $cut = strrpos($text, "\n");
+            $pending = $cut === false ? $text : substr($text, $cut + 1);
+            if ($cut !== false) {
+                $this->assertNoClientCommands(substr($text, 0, $cut + 1));
+            }
         }
         gzclose($handle);
+        $this->assertNoClientCommands($pending);
 
         if (! str_contains($head, 'CREATE TABLE `tasks`')) {
             throw new RuntimeException('La copia no contiene la tabla de tareas.');
@@ -146,6 +253,7 @@ class DatabaseBackup
     public function restore(string $file): void
     {
         $this->assertReadable($file);
+        $this->assertSameEngine($file);
 
         if ($this->driver() === 'sqlite') {
             $path = (string) config('database.connections.sqlite.database');
@@ -168,6 +276,7 @@ class DatabaseBackup
     public function restoreTest(string $file): array
     {
         $this->verify($file);
+        $this->assertSameEngine($file);
 
         if ($this->driver() === 'sqlite') {
             $tmp = $this->gunzipToTemp($file);
@@ -244,7 +353,7 @@ class DatabaseBackup
     private function importMysql(string $file, string $database): void
     {
         $input = fopen('compress.zlib://'.$file, 'rb');
-        $process = $this->mysqlProcess([$database]);
+        $process = $this->mysqlProcess([...$this->clientCommandsOff(), $database]);
         $process->setInput($input);
         $process->setTimeout(3600);
         $process->run();
@@ -291,6 +400,66 @@ class DatabaseBackup
     {
         if (! is_file($file) || filesize($file) === 0) {
             throw new RuntimeException("La copia no existe o está vacía: {$file}");
+        }
+    }
+
+    /**
+     * El cliente mysql ejecuta comandos propios que no son SQL, como «\!» o «system» (lanzan un programa
+     * en el servidor) o «source» y «tee» (leen o escriben archivos). mysqldump nunca los escribe, así que
+     * una copia que los tenga está manipulada: se rechaza antes de restaurarla.
+     */
+    private function assertNoClientCommands(string $sql): void
+    {
+        $shortForm = '/(?<!\\\\)(?:\\\\\\\\)*\\\\[!.TPe]/';
+        $longForm = '/^[ \t]*(?:system|source|tee|pager|edit)\b/mi';
+
+        if (preg_match($shortForm, $sql) || preg_match($longForm, $sql)) {
+            throw new RuntimeException('La copia contiene comandos del cliente mysql (ejecutar programas o leer y escribir archivos): no es una copia de mysqldump y no se acepta.');
+        }
+    }
+
+    /**
+     * Opciones del cliente mysql para que, al restaurar, no ejecute sus comandos propios
+     * (segunda barrera, además de assertNoClientCommands). Depende de la versión instalada.
+     *
+     * @return list<string>
+     */
+    private function clientCommandsOff(): array
+    {
+        static $args = null;
+
+        if ($args === null) {
+            $help = new Process(['mysql', '--help']);
+            $help->run();
+            $text = $help->getOutput();
+
+            $args = match (true) {
+                str_contains($text, '--commands') => ['--commands=OFF'],          // MySQL 8.0.43+ / 8.4.6+
+                str_contains($text, '--sandbox') => ['--sandbox'],                // MariaDB 10.5.25+
+                str_contains($text, '--system-command') => ['--skip-system-command'], // MySQL 8.0.40+
+                default => [],
+            };
+        }
+
+        return $args;
+    }
+
+    /** Una copia SQLite no se puede restaurar sobre MySQL ni al revés: dejaría la base inservible. */
+    private function assertSameEngine(string $file): void
+    {
+        $isSqliteCopy = str_ends_with($file, '.sqlite.gz');
+
+        if ($isSqliteCopy !== ($this->driver() === 'sqlite')) {
+            $engine = $isSqliteCopy ? 'SQLite' : 'MySQL';
+
+            throw new RuntimeException("La copia es de una base {$engine} y esta aplicación usa {$this->driver()}: no se puede restaurar aquí.");
+        }
+    }
+
+    private function ensureDirectory(): void
+    {
+        if (! is_dir($this->directory()) && ! mkdir($this->directory(), 0700, true) && ! is_dir($this->directory())) {
+            throw new RuntimeException("No se pudo crear la carpeta de copias: {$this->directory()}");
         }
     }
 

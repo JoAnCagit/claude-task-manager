@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\ChangePassword;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Profile;
+use App\Http\Controllers\DownloadBackupController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\RememberLastPage;
 use App\Models\Organization;
@@ -84,6 +85,7 @@ class AdminPanelProvider extends PanelProvider
                     .dark .fi-sidebar { background-color: rgba(0,0,0,.25); }
                     .dark .fi-sidebar-group-btn { background-color: rgba(255,255,255,.07); }
                     .fi-page-header-main-ctn { padding-top: 1rem; row-gap: 1rem; }
+                    .fi-header-subheading { max-width: none; }
                     .fi-resumen-page .fi-wi { gap: 1.75rem; }
                     .fi-resumen-page .fi-wi-stats-overview .fi-sc-has-gap { gap: 1rem; }
                     .fi-resumen-page .fi-wi-stats-overview-stat { padding: .75rem 1rem; }
@@ -129,6 +131,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authenticatedRoutes(function (): void {
                 Route::get('cambiar-contrasena', ChangePassword::class)->name(EnsurePasswordIsChanged::ROUTE);
+                Route::get('copias/{archivo}', DownloadBackupController::class)
+                    ->where('archivo', '[A-Za-z0-9._-]+')
+                    ->name(DownloadBackupController::ROUTE);
             });
     }
 

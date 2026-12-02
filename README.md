@@ -32,7 +32,7 @@ La idea de fondo es sencilla: **qué tengo pendiente, qué está resuelto y de q
 - **Tablero kanban:** arrastra las tarjetas entre columnas (en móvil, con el menú «Mover a…»).
 - **Captura rápida** con `Alt+N` desde cualquier página.
 - **Avisos** por correo y en la campana del panel: resumen diario y aviso inmediato de tareas vencidas.
-- **Copias de seguridad** diarias de la base de datos, verificadas y con restauración.
+- **Copias de seguridad** diarias de la base de datos, verificadas y con restauración. Se gestionan desde la sección **Base de datos** del panel o desde la terminal.
 
 La interfaz está en español.
 
@@ -194,6 +194,21 @@ Ejecución manual: `php artisan tasks:send-digest` (con `--organization=ID` y `-
 ## Copias de seguridad
 
 Las copias se hacen con `mysqldump`, van comprimidas y se comprueban al crearlas. Los comandos son los mismos en Linux, macOS y Windows (en Windows, `mysql` y `mysqldump` tienen que estar en el `PATH`).
+
+### Desde el panel
+
+En el menú lateral, **Configuración → Base de datos** lista todas las copias, con su fecha, su tipo (automática, manual o «antes de restaurar») y su tamaño. Desde ahí se puede:
+
+- **Crear copia ahora:** hace una copia y la comprueba.
+- **Subir copia:** añade a la lista una copia descargada de esta u otra instalación (`.sql.gz` con MySQL, `.sqlite.gz` con SQLite). Se comprueba al subirla y aparece como «Subida», con la fecha de su nombre original. No se restaura sola. El tamaño máximo lo marcan `upload_max_filesize` y `post_max_size` de PHP.
+- **Verificar:** carga la copia en una base temporal y muestra cuántas organizaciones, proyectos y tareas tiene, sin tocar los datos actuales.
+- **Descargar:** baja el archivo para guardarlo en otro disco o en la nube.
+- **Restaurar:** igual que `backup:restore`, comprueba la copia y antes guarda una copia del estado actual para poder deshacerlo.
+- **Eliminar:** borra el archivo de la copia.
+
+Por seguridad, solo se aceptan copias tal como las genera `mysqldump`: si un archivo `.sql` trae comandos del cliente `mysql` (`\!`, `system`, `source`, `tee`…), que podrían ejecutar programas o leer archivos del servidor, se rechaza. Además, al restaurar, el cliente `mysql` se lanza con esos comandos desactivados si su versión lo permite.
+
+Las copias incluyen todas las organizaciones, no solo la que esté abierta. Las manuales también se borran pasados los días de `BACKUP_KEEP_DAYS`: descarga las que quieras conservar.
 
 ### Dónde se guardan
 

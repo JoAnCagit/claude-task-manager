@@ -10,7 +10,7 @@ use Throwable;
 #[AsCommand(name: 'backup:restore', description: 'Restaura una copia sobre la base de datos actual (antes guarda una copia del estado actual)')]
 class BackupRestore extends Command
 {
-    public const SAFETY_SUFFIX = 'antes-de-restaurar';
+    public const SAFETY_SUFFIX = DatabaseBackup::SUFFIX_SAFETY;
 
     protected $signature = 'backup:restore
         {file? : Ruta de la copia (por defecto, la más reciente)}
