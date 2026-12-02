@@ -22,6 +22,7 @@ erDiagram
         bigint id PK
         bigint organization_id FK "UK(id, organization_id)"
         varchar nombre
+        varchar carpeta "null, index: carpeta del repositorio"
         text descripcion "null"
         varchar estado "activo | en pausa | cerrado"
         timestamp created_at
@@ -33,7 +34,6 @@ erDiagram
         bigint id PK
         bigint organization_id FK "tenant"
         bigint project_id FK "FK(project_id, organization_id)"
-        varchar origen "reunion | whatsapp | llamada | propia"
         varchar titulo
         varchar tipo "null | funcionalidad | correccion | refactorizacion | ..."
         date fecha_inicio "dia en que se indico hacerla"
@@ -59,6 +59,7 @@ erDiagram
         varchar name
         varchar email UK
         varchar password
+        boolean must_change_password "default false"
         varchar remember_token "null"
         timestamp created_at
         timestamp updated_at

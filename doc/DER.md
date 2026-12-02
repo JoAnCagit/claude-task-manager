@@ -28,9 +28,16 @@ La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esq
 |---|---|---|
 | `projects.estado` | `activo`, `en pausa`, `cerrado` | `activo` |
 | `tasks.tipo` | `funcionalidad`, `correccion`, `refactorizacion`, `rendimiento`, `estilo`, `pruebas`, `documentacion`, `mantenimiento` (tipos de commit de git: feat, fix, refactor, perf, style, test, docs, chore) | `funcionalidad` (las tareas anteriores al campo quedan en `null`) |
-| `tasks.origen` | `reunion`, `whatsapp`, `llamada`, `propia` | `propia` |
 | `tasks.prioridad` | `baja`, `normal`, `alta` | `normal` |
 | `tasks.estado` | `pendiente`, `en curso`, `esperando`, `resuelta` (hecha, sin aplicar en producción), `implementada` (ya en producción) | `pendiente` |
+
+## Carpeta del código de `projects`
+
+`carpeta` (opcional, con índice) es el nombre de la carpeta del repositorio del proyecto en el equipo, sin la ruta: el formulario se queda solo con el último segmento si se pega una ruta completa. La skill `tareas-pendientes` la usa para saber de qué proyecto son las tareas del repositorio donde se trabaja. Varios proyectos pueden compartir carpeta.
+
+## Cambio obligatorio de contraseña en `users`
+
+`must_change_password` (por defecto `false`) obliga al usuario a cambiar su contraseña antes de usar el panel: el middleware `EnsurePasswordIsChanged` lo lleva a la página de cambio hasta que lo haga, y al guardar la nueva contraseña se pone a `false`. El seeder crea el administrador inicial con la contraseña provisional y esta marca a `true`.
 
 ## Fecha de inicio de `tasks`
 
