@@ -6,6 +6,7 @@ use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -91,4 +92,8 @@ it('no permite eliminarse ni restablecerse la contraseña a uno mismo', function
         ->assertActionHidden(TestAction::make('delete')->table($this->user))
         ->assertActionHidden(TestAction::make('resetPassword')->table($this->user))
         ->assertActionVisible(TestAction::make('delete')->table($this->other));
+});
+
+it('la base de datos no admite dos usuarios con el mismo nombre', function (): void {
+    expect(fn () => User::factory()->create(['name' => 'luis']))->toThrow(UniqueConstraintViolationException::class);
 });

@@ -20,6 +20,8 @@ La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esq
   - Filament filtra y asigna el tenant a través de esa columna (relación `BelongsTo`).
   - Las consultas del tablero, los widgets y los avisos filtran por organización sin pasar por `projects`, usando índices compuestos.
 - **Coherencia tarea-proyecto.** La FK compuesta `tasks(project_id, organization_id)` → `projects(id, organization_id)` impide en la base de datos que una tarea apunte a un proyecto de otra organización. Por eso `projects` tiene el índice único `(id, organization_id)`.
+- **Nombre de usuario único.** El inicio de sesión acepta el correo o el nombre de usuario, por eso `users.name` tiene índice único, igual que `users.email`.
+- **Notificaciones de un usuario.** `notifications` es polimórfica (`notifiable_type`, `notifiable_id`) y no tiene FK hacia `users`: al eliminar un usuario, el modelo `User` borra sus notificaciones.
 - **Borrado lógico.** `organizations`, `projects` y `tasks` usan `deleted_at`. El borrado físico se propaga en cascada: organización → proyectos → tareas.
 
 ## Campos con valores fijos (enums de PHP)
