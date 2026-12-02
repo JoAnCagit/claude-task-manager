@@ -20,10 +20,10 @@ beforeEach(function (): void {
 
 it('guarda solo el nombre de la carpeta aunque se pegue la ruta completa', function (?string $entrada, ?string $guardada): void {
     Livewire::test(ListProjects::class)
-        ->callAction('create', ['nombre' => 'Vulntrack', 'estado' => 'activo', 'carpeta' => $entrada])
+        ->callAction('create', ['nombre' => 'Tienda online', 'estado' => 'activo', 'carpeta' => $entrada])
         ->assertHasNoActionErrors();
 
-    expect(Project::withoutGlobalScopes()->where('nombre', 'Vulntrack')->value('carpeta'))->toBe($guardada);
+    expect(Project::withoutGlobalScopes()->where('nombre', 'Tienda online')->value('carpeta'))->toBe($guardada);
 })->with([
     'nombre' => ['vuln', 'vuln'],
     'ruta linux' => ['/home/usuario/proyectos/vuln/', 'vuln'],

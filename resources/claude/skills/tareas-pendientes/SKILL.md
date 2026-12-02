@@ -53,7 +53,7 @@ Clasifica cada tarea antes de repartirla:
 
 1. **Identificar el proyecto y listar.** Cada proyecto del Gestor de tareas tiene un campo `carpeta` con el nombre de la carpeta de su repositorio. Ejecuta `$S carpeta` desde el repo actual: lista las tareas abiertas de los proyectos con esa carpeta (puede haber varios proyectos con la misma carpeta; agrupa por proyecto).
    - Si termina con `SIN_PROYECTO` (código 3), ningún proyecto tiene esa carpeta. Ejecuta `$S proyectos`, propón el que mejor encaje (los nombres no suelen coincidir con las carpetas) y pregunta al usuario. Cuando lo confirme, ejecuta `$S asignar-carpeta <id> <carpeta>` para no volver a preguntar, y lista con `$S carpeta`. También puede rellenarlo él mismo en el Gestor de tareas (Proyectos → Editar → «Carpeta del código»).
-   - Si el usuario nombra un proyecto ("las de Vulntrack"), usa `$S listar "Vulntrack"`.
+   - Si el usuario nombra un proyecto ("las de Tienda online"), usa `$S listar "Tienda online"`.
    - Si pide "todas", usa `$S listar` sin argumento y agrupa por proyecto (avisa de que solo puedes investigar el código del proyecto actual).
 
 2. Si no hay tareas abiertas, dilo y termina.

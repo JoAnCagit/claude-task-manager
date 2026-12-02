@@ -38,13 +38,45 @@ La interfaz está en español.
 
 ## Cómo funciona con Claude Code
 
-El proyecto incluye la skill `tareas-pendientes` para [Claude Code](https://claude.com/claude-code). Una vez instalada, desde el repositorio de cualquier proyecto:
+El proyecto incluye la skill `tareas-pendientes` para [Claude Code](https://claude.com/claude-code). Conecta el panel donde apuntas las tareas con el repositorio donde se resuelven: no hace falta copiar descripciones ni capturas a la conversación, porque Claude las lee directamente del gestor y, al terminar, deja anotado en él qué se hizo.
+
+### Cómo pedírselo
+
+Abre Claude Code en el repositorio del proyecto y escribe el comando:
 
 ```text
 /tareas-pendientes
 ```
 
-Claude identifica el proyecto por el nombre de la carpeta del repositorio, lista sus tareas abiertas y prepara el plan. Con tu aprobación, resuelve cada tarea, hace su commit y la marca como resuelta en el gestor, con la causa y la solución.
+O pídeselo con tus palabras. La skill se activa con frases como:
+
+```text
+Revisa mis tareas pendientes
+¿Qué tareas tengo?
+Prepara el plan de las tareas
+Revisa las tareas pendientes de Tienda online
+Enséñame todas las tareas del gestor
+```
+
+Por defecto trabaja con las tareas del proyecto del repositorio en el que estás. Si nombras otro proyecto, lista las suyas, y si pides «todas», las agrupa por proyecto (aunque solo puede investigar el código del repositorio actual). Claude solo la usa cuando se lo pides: nunca consulta el gestor por iniciativa propia.
+
+### Qué hace
+
+1. **Identifica el proyecto** por el nombre de la carpeta del repositorio y lista sus tareas abiertas (pendientes, en curso y esperando). Si ningún proyecto tiene esa carpeta, te propone el que mejor encaja y, cuando lo confirmas, la guarda para no volver a preguntar.
+2. **Lee cada tarea completa:** la descripción y las capturas de pantalla adjuntas.
+3. **Investiga el código** para localizar lo afectado y, si es un error, su causa probable.
+4. **Te presenta un plan** ordenado (vencidas, prioridad alta, fecha límite, antigüedad; las que esperan a algo o a alguien, al final), con los archivos implicados, los pasos, cómo comprobarlo y las dudas si alguna tarea es ambigua.
+5. **Resuelve las tareas de una en una**, cuando apruebas el plan. Al terminar cada una se detiene y te explica qué ha cambiado y cómo probarlo, y te propone el mensaje del commit.
+6. **Cuando la apruebas,** hace un commit solo con los archivos de esa tarea (con el tipo convencional según el tipo de la tarea: `fix`, `feat`, `perf`…) y la marca como **Resuelta** en el gestor, con la *causa del problema* y la *solución*, que verás en la sección «Resolución» de la tarea. Después sigue con la siguiente.
+
+### Qué no hace sin tu permiso
+
+- No hace commit ni marca nada como resuelto hasta que revisas el cambio y lo apruebas.
+- No hace push, y si estás en `main` o `master` te pregunta en qué rama hacer el commit.
+- No pasa tareas a **Implementada**: eso lo decides tú al desplegar.
+- En la base de datos solo escribe dos cosas: la resolución de las tareas que apruebas y la carpeta de un proyecto cuando se la confirmas.
+
+### Instalación de la skill
 
 La skill consulta directamente la base de datos MySQL de esta aplicación, así que necesita `bash` y el cliente `mysql` en el equipo donde trabajas con Claude Code.
 
@@ -58,7 +90,7 @@ La skill consulta directamente la base de datos MySQL de esta aplicación, así 
 
 2. **Asocia cada proyecto a su repositorio:** en *Proyectos → Editar*, rellena «Carpeta del código» con el nombre de la carpeta del repositorio. Si falta, Claude te propone el proyecto y la guarda cuando lo confirmas.
 
-3. **Úsala** con `/tareas-pendientes` dentro del repositorio del proyecto.
+3. **Úsala** dentro del repositorio del proyecto, con `/tareas-pendientes` o con una frase como «Revisa mis tareas pendientes».
 
 También puedes marcar una tarea como resuelta desde la terminal:
 

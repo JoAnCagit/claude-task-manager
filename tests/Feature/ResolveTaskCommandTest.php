@@ -10,7 +10,7 @@ uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
     $org = Organization::create(['nombre' => 'Org A', 'color' => '#16A34A', 'activa' => true]);
-    $project = Project::create(['organization_id' => $org->id, 'nombre' => 'Vulntrack', 'estado' => 'activo']);
+    $project = Project::create(['organization_id' => $org->id, 'nombre' => 'Tienda online', 'estado' => 'activo']);
 
     $this->make = fn (array $attributes = []): Task => Task::create([
         'organization_id' => $org->id, 'project_id' => $project->id, 'titulo' => 'Optimizar búsqueda', ...$attributes,
