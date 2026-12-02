@@ -86,10 +86,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Crea una base de datos MySQL y completa en `.env`:
-
-- `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
-- `ADMIN_EMAIL` y `ADMIN_PASSWORD`: el usuario administrador inicial. Usa una contraseña robusta.
+Crea una base de datos MySQL y completa en `.env` los datos de conexión: `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`.
 
 Crea el esquema, el administrador y unas organizaciones de ejemplo, y enlaza el almacenamiento público (para las capturas de las tareas):
 
@@ -99,7 +96,15 @@ php artisan storage:link
 php artisan serve
 ```
 
-Abre `http://localhost:8000` y entra con el administrador. El seeder se puede repetir: no duplica datos ni crea proyectos ni tareas.
+Abre `http://localhost:8000` y entra con el administrador inicial:
+
+| Usuario | Correo | Contraseña |
+| --- | --- | --- |
+| `admin` | `admin@example.com` | `Cambiar123` |
+
+`Cambiar123` es una contraseña provisional. **Al entrar por primera vez, la aplicación te pide una nueva y no te deja hacer nada más hasta cambiarla** (solo cerrar sesión). La nueva debe tener al menos 8 caracteres y ser distinta de la provisional. Después puedes cambiar el nombre y el correo en tu perfil.
+
+El seeder solo crea el administrador si la base de datos no tiene ningún usuario, así que repetirlo nunca restablece la contraseña provisional. Tampoco duplica las organizaciones ni crea proyectos o tareas.
 
 Para los avisos y las copias programadas, deja en marcha también el programador y la cola:
 
@@ -138,7 +143,6 @@ Las variables están en [`.env.example`](.env.example). Las más importantes:
 | --- | --- | --- |
 | `APP_NAME` | Nombre que se muestra en el panel y en el navegador | `Gestor de tareas` |
 | `APP_TIMEZONE` | Zona horaria en la que se muestran las fechas y se programan los avisos | `UTC` |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador que crea el seeder | — |
 | `TASK_DIGEST_TIME` | Hora del resumen diario | `08:00` |
 | `TASK_DIGEST_UPCOMING_DAYS` | Días hacia delante que incluye el resumen | `3` |
 | `TASK_WAITING_ALERT_AFTER_DAYS` | Días esperando a partir de los que se avisa | `3` |

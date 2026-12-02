@@ -57,9 +57,6 @@ DB_PASSWORD=la-contraseña-del-paso-2
 SESSION_SECURE_COOKIE=true
 SESSION_ENCRYPT=true
 
-ADMIN_EMAIL=tu@correo.com
-ADMIN_PASSWORD=una-contraseña-larga-y-única
-
 MAIL_MAILER=smtp        # y MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM_ADDRESS
 ```
 
@@ -73,7 +70,7 @@ sudo -u www-data php artisan optimize
 sudo -u www-data php artisan filament:optimize
 ```
 
-> El seeder no crea proyectos ni tareas. Es repetible: volver a ejecutarlo no duplica el administrador ni las organizaciones.
+> El seeder crea el administrador `admin` (`admin@example.com`) con la contraseña provisional `Cambiar123`, solo si no hay ningún usuario. **Entra justo después de desplegar y cámbiala**: la aplicación obliga a hacerlo en el primer inicio de sesión, pero hasta entonces cualquiera que conozca la contraseña provisional podría entrar. El seeder no crea proyectos ni tareas, y repetirlo no restablece la contraseña ni duplica nada.
 
 Permisos: `storage/` y `bootstrap/cache/` deben ser escribibles por `www-data`.
 
@@ -246,7 +243,7 @@ Pone la app en mantenimiento, actualiza el código, hace una copia de seguridad,
 
 - `APP_DEBUG=false` y `APP_ENV=production`.
 - HTTPS activo y `SESSION_SECURE_COOKIE=true`.
-- Contraseña de administrador larga y única; `.env` con permisos `600` y fuera del repositorio.
+- Contraseña provisional del administrador cambiada nada más desplegar, por una larga y única; `.env` con permisos `600` y fuera del repositorio.
 - Firewall solo con los puertos 22, 80 y 443 (`sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable`).
 - MySQL escuchando solo en `127.0.0.1`.
 - Copias fuera del servidor y restauración probada.

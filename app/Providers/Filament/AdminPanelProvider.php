@@ -2,8 +2,10 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\ChangePassword;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Profile;
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\RememberLastPage;
 use App\Models\Organization;
 use Filament\Actions\Action;
@@ -25,6 +27,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -122,7 +125,11 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+                EnsurePasswordIsChanged::class,
+            ])
+            ->authenticatedRoutes(function (): void {
+                Route::get('cambiar-contrasena', ChangePassword::class)->name(EnsurePasswordIsChanged::ROUTE);
+            });
     }
 
     /**

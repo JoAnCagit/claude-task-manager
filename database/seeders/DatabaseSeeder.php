@@ -6,28 +6,29 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
+    /** Credenciales iniciales: la contraseña es provisional y se obliga a cambiarla al entrar. */
+    public const ADMIN_NAME = 'admin';
+
+    public const ADMIN_EMAIL = 'admin@example.com';
+
+    public const ADMIN_PASSWORD = 'Cambiar123';
+
     public function run(): void
     {
-        $adminEmail = config('auth.admin.email');
-        $adminPassword = config('auth.admin.password');
-
-        if (! filled($adminEmail) || ! filled($adminPassword)) {
-            throw new RuntimeException('Configura ADMIN_EMAIL y ADMIN_PASSWORD en el archivo .env antes de ejecutar los seeders.');
+        // Solo en una instalación vacía: repetir el seeder nunca restablece la contraseña provisional.
+        if (User::query()->doesntExist()) {
+            User::create([
+                'name' => self::ADMIN_NAME,
+                'email' => self::ADMIN_EMAIL,
+                'password' => self::ADMIN_PASSWORD,
+                'must_change_password' => true,
+            ]);
         }
-
-        User::updateOrCreate(
-            ['email' => $adminEmail],
-            ['name' => 'Admin', 'password' => $adminPassword],
-        );
 
         $organizations = collect([
             [
