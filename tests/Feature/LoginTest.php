@@ -1,7 +1,6 @@
 <?php
 
 use App\Filament\Pages\Auth\Login;
-use App\Filament\Pages\Profile;
 use App\Models\Organization;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -45,11 +44,11 @@ it('rechaza una contraseña incorrecta', function (): void {
     expect(auth()->check())->toBeFalse();
 });
 
-it('el perfil muestra la barra superior y el menú', function (): void {
+it('el panel muestra la barra superior y el menú', function (): void {
     $user = User::factory()->create();
     $organization = Organization::create(['nombre' => 'Org', 'color' => '#16A34A', 'activa' => true]);
 
-    $this->actingAs($user)->get(Profile::getUrl(['tenant' => $organization]))
+    $this->actingAs($user)->get("/admin/organizacion/{$organization->id}/tasks")
         ->assertOk()
         ->assertSee('fi-topbar', false)
         ->assertSee('fi-sidebar', false);

@@ -23,6 +23,12 @@ class User extends Authenticatable implements FilamentUser, HasTenants
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasUtcTimestamps, Notifiable;
 
+    /** Las notificaciones no tienen clave foránea hacia el usuario: se borran con él. */
+    protected static function booted(): void
+    {
+        static::deleting(fn (User $user) => $user->notifications()->delete());
+    }
+
     /**
      * Get the attributes that should be cast.
      *

@@ -2,14 +2,13 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Actions\EditProfileAction;
 use App\Filament\Pages\Auth\ChangePassword;
 use App\Filament\Pages\Auth\Login;
-use App\Filament\Pages\Profile;
 use App\Http\Controllers\DownloadBackupController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\RememberLastPage;
 use App\Models\Organization;
-use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -41,9 +40,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login(Login::class)
             ->userMenuItems([
-                'profile' => fn (Action $action): Action => $action
-                    ->label('Perfil')
-                    ->url(fn (): ?string => Filament::getTenant() ? Profile::getUrl() : null),
+                'profile' => EditProfileAction::make(),
             ])
             ->breadcrumbs(false)
             ->maxContentWidth(Width::Full)
