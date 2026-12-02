@@ -1,0 +1,85 @@
+---
+title: Gestor de tareas — Diagrama Entidad-Relación
+---
+erDiagram
+    organizations ||--o{ projects : "tiene"
+    organizations ||--o{ tasks : "agrupa"
+    projects ||--o{ tasks : "contiene"
+    users ||--o{ notifications : "recibe"
+    users |o--o{ sessions : "inicia"
+
+    organizations {
+        bigint id PK
+        varchar nombre
+        varchar color "7, default #6366F1"
+        boolean activa "default true"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at "soft delete"
+    }
+
+    projects {
+        bigint id PK
+        bigint organization_id FK "UK(id, organization_id)"
+        varchar nombre
+        text descripcion "null"
+        varchar estado "activo | en pausa | cerrado"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at "soft delete"
+    }
+
+    tasks {
+        bigint id PK
+        bigint organization_id FK "tenant"
+        bigint project_id FK "FK(project_id, organization_id)"
+        varchar origen "reunion | whatsapp | llamada | propia"
+        varchar titulo
+        varchar tipo "null | funcionalidad | correccion | refactorizacion | ..."
+        date fecha_inicio "dia en que se indico hacerla"
+        varchar prioridad "baja | normal | alta"
+        varchar estado "pendiente | en curso | esperando | resuelta | implementada"
+        timestamp fecha_limite "null"
+        varchar esperando_a "null"
+        timestamp esperando_desde "null"
+        timestamp resuelta_en "null"
+        timestamp implementada_en "null"
+        timestamp vencida_avisada_en "null"
+        text descripcion "null"
+        text causa "null"
+        text solucion "null"
+        json imagenes "null"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at "soft delete"
+    }
+
+    users {
+        bigint id PK
+        varchar name
+        varchar email UK
+        varchar password
+        varchar remember_token "null"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    notifications {
+        uuid id PK
+        varchar type
+        varchar notifiable_type "polimórfica"
+        bigint notifiable_id
+        text data
+        timestamp read_at "null"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    sessions {
+        varchar id PK
+        bigint user_id "null, index"
+        varchar ip_address "null"
+        text user_agent "null"
+        longtext payload
+        int last_activity "index"
+    }

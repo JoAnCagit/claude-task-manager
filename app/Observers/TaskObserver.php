@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Observers;
+
+use App\Enums\TaskStatus;
+use App\Models\Task;
+use Illuminate\Validation\ValidationException;
+
+class TaskObserver
+{
+    public function saving(Task $task): void
+    {
+        // Si no se indica, la tarea empieza hoy (hora local).
+        if (! $task->fecha_inicio) {
+            $task->fecha_inicio = now()->startOfDay();
+        }
+
+        // Que el proyecto sea de la misma organización lo garantiza la FK compuesta de `tasks`.
+        if ($task->exists && $task->isDirty('fecha_limite')) {
+            $task->vencida_avisada_en = null;
+        }
+
+        $was = $task->exists ? TaskStatus::tryFrom((string) $task->getRawOriginal('estado')) : null;
+
+        if ($task->estado === TaskStatus::Esperando) {
+            if (blank($task->esperando_a)) {
+                throw ValidationException::withMessages([
+                    'esperando_a' => 'Indica a quién o a qué estás esperando.',
+                ]);
+            }
+
+            if (! $task->esperando_desde || ($task->exists && $was !== TaskStatus::Esperando)) {
+                $task->esperando_desde = now();
+            }
+        } elseif ($was === TaskStatus::Esperando) {
+            $task->esperando_desde = null;
+            $task->esperando_a = null;
+        }
+
+        // «Resuelta» e «Implementada» cuentan como resueltas: pasar de una a otra conserva `resuelta_en`.
+        $closed = $task->estado?->isClosed() ?? false;
+        $wasClosed = $was?->isClosed() ?? false;
+
+        if ($closed && (! $wasClosed || ! $task->resuelta_en)) {
+            $task->resuelta_en ??= now();
+        } elseif (! $closed && $wasClosed) {
+            $task->resuelta_en = null;
+        }
+
+        if ($task->estado === TaskStatus::Implementada && $was !== TaskStatus::Implementada) {
+            $task->implementada_en = now();
+        } elseif ($task->estado !== TaskStatus::Implementada && $was === TaskStatus::Implementada) {
+            $task->implementada_en = null;
+        }
+    }
+}

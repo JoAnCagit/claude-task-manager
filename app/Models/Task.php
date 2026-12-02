@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Models;
+
+use App\Casts\UtcDateTime;
+use App\Enums\TaskPriority;
+use App\Enums\TaskStatus;
+use App\Enums\TaskType;
+use App\Models\Concerns\HasUtcTimestamps;
+use Database\Factories\TaskFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+
+class Task extends Model
+{
+    /** @use HasFactory<TaskFactory> */
+    use HasFactory, HasUtcTimestamps, SoftDeletes;
+
+    protected $attributes = [
+        'tipo' => 'funcionalidad',
+        'prioridad' => 'normal',
+        'estado' => 'pendiente',
+    ];
+
+    protected $fillable = [
+        'organization_id', 'project_id', 'titulo', 'tipo', 'fecha_inicio', 'prioridad', 'estado', 'fecha_limite',
+        'esperando_a', 'esperando_desde', 'resuelta_en', 'implementada_en', 'vencida_avisada_en', 'descripcion', 'causa', 'solucion', 'imagenes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'tipo' => TaskType::class,
+            'estado' => TaskStatus::class,
+            'prioridad' => TaskPriority::class,
+            'fecha_inicio' => 'date',
+            'fecha_limite' => UtcDateTime::class,
+            'esperando_desde' => UtcDateTime::class,
+            'resuelta_en' => UtcDateTime::class,
+            'implementada_en' => UtcDateTime::class,
+            'vencida_avisada_en' => UtcDateTime::class,
+            'imagenes' => 'array',
+        ];
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNotIn('estado', TaskStatus::closedValues());
+    }
+
+    public function scopeOverdue(Builder $query, ?Carbon $at = null): Builder
+    {
+        return $query
+            ->active()
+            ->whereNotNull('fecha_limite')
+            ->where('fecha_limite', '<', UtcDateTime::toStorage($at ?? now()));
+    }
+
+    public function scopeDueBetween(Builder $query, Carbon $start, Carbon $end): Builder
+    {
+        return $query
+            ->active()
+            ->whereNotNull('fecha_limite')
+            ->where('fecha_limite', '>=', UtcDateTime::toStorage($start))
+            ->where('fecha_limite', '<', UtcDateTime::toStorage($end));
+    }
+
+    /** Tareas que llevan esperando a algo o alguien más de N días (por defecto, `tasks.waiting_alert_after_days`). */
+    public function scopeWaitingTooLong(Builder $query, ?Carbon $at = null): Builder
+    {
+        $days = max(1, (int) config('tasks.waiting_alert_after_days', 3));
+
+        return $query
+            ->where('estado', TaskStatus::Esperando->value)
+            ->where('esperando_desde', '<=', UtcDateTime::toStorage(($at ?? now())->copy()->subDays($days)));
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class)->withTrashed();
+    }
+
+    public function isOverdue(?Carbon $now = null): bool
+    {
+        return $this->fecha_limite !== null
+            && $this->fecha_limite->isBefore($now ?? now())
+            && ! $this->estado?->isClosed();
+    }
+
+    /** Días desde que se indicó hacerla hasta hoy (o hasta que se resolvió). */
+    public function ageDays(): int
+    {
+        if (! $this->fecha_inicio) {
+            return 0;
+        }
+
+        $end = $this->estado?->isClosed() && $this->resuelta_en ? $this->resuelta_en : now();
+
+        return max(0, (int) $this->fecha_inicio->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()));
+    }
+
+    /** Días completos que lleva esperando (0 si no está en «Esperando»). */
+    public function waitingDays(): int
+    {
+        if ($this->estado !== TaskStatus::Esperando || ! $this->esperando_desde) {
+            return 0;
+        }
+
+        return (int) $this->esperando_desde->copy()->startOfDay()->diffInDays(now()->startOfDay());
+    }
+}

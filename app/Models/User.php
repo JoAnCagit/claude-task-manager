@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasUtcTimestamps;
+use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasTenants;
+use Filament\Panel;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
+
+/** Usuario global: no pertenece a ninguna organización, atiende todas las activas. Sin roles. */
+#[Fillable(['name', 'email', 'password'])]
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable implements FilamentUser, HasTenants
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, HasUtcTimestamps, Notifiable;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+        ];
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return true;
+    }
+
+    public function canAccessTenant(Model $tenant): bool
+    {
+        return $tenant instanceof Organization && $tenant->activa;
+    }
+
+    public function getTenants(Panel $panel): array|Collection
+    {
+        return Organization::query()->where('activa', true)->orderBy('nombre')->get();
+    }
+}

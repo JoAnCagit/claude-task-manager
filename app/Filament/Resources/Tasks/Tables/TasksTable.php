@@ -1,0 +1,251 @@
+<?php
+
+namespace App\Filament\Resources\Tasks\Tables;
+
+use App\Enums\TaskPriority;
+use App\Enums\TaskStatus;
+use App\Enums\TaskType;
+use App\Filament\Resources\Tasks\Schemas\TaskInfolist;
+use App\Models\Task;
+use App\Services\LocalDateTimeFormatter;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\ViewAction;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+
+class TasksTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query, $livewire): Builder => $query->when(
+                filled($livewire->projectId ?? null),
+                fn (Builder $query): Builder => $query->where('project_id', $livewire->projectId),
+            ))
+            ->columns([
+                TextColumn::make('project.nombre')
+                    ->label('Proyecto')
+                    ->searchable()
+                    ->sortable()
+                    ->hidden(fn ($livewire): bool => filled($livewire->projectId ?? null)),
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->formatStateUsing(fn (int $state): string => "#{$state}")
+                    ->searchable()
+                    ->sortable()
+                    ->color('gray'),
+                TextColumn::make('titulo')
+                    ->label('Tarea')
+                    ->searchable()
+                    ->sortable()
+                    ->wrap(),
+                ImageColumn::make('imagenes')
+                    ->label('Capturas')
+                    ->disk('public')
+                    ->imageSize(40)
+                    ->stacked()
+                    ->limit(3)
+                    ->limitedRemainingText()
+                    ->square()
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->action(
+                        Action::make('verImagenes')
+                            ->modalHeading(fn (Task $record): string => "#{$record->id} · {$record->titulo}")
+                            ->modalContent(fn (Task $record) => view('filament.tasks.imagenes-modal', ['record' => $record]))
+                            ->modalWidth('4xl')
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel('Cerrar')
+                    ),
+                TextColumn::make('tipo')
+                    ->label('Tipo')
+                    ->badge()
+                    ->formatStateUsing(fn (?TaskType $state): ?string => $state?->label())
+                    ->color(fn (?TaskType $state): string => $state?->color() ?? 'gray')
+                    ->icon(fn (?TaskType $state): ?string => $state?->icon())
+                    ->placeholder('Sin tipo')
+                    ->sortable(),
+                TextColumn::make('estado')
+                    ->label('Estado')
+                    ->badge()
+                    ->formatStateUsing(fn (?TaskStatus $state): ?string => $state?->label())
+                    ->color(fn (?TaskStatus $state): string => $state?->color() ?? 'gray')
+                    ->sortable(),
+                TextColumn::make('prioridad')
+                    ->label('Prioridad')
+                    ->badge()
+                    ->formatStateUsing(fn (?TaskPriority $state): ?string => $state?->label())
+                    ->color(fn (?TaskPriority $state): string => $state?->color() ?? 'gray')
+                    ->sortable(),
+                TextColumn::make('esperando_a')
+                    ->label('Esperando a')
+                    ->placeholder('—')
+                    ->searchable()
+                    // Texto largo: se parte en varias líneas en vez de ensanchar la columna.
+                    ->wrap()
+                    ->extraAttributes(['style' => 'max-width: 16rem; overflow-wrap: anywhere;']),
+                TextColumn::make('fecha_inicio')
+                    ->label('Antigüedad')
+                    ->state(fn (Task $record): string => static::ageLabel($record))
+                    ->tooltip(fn (Task $record): string => static::ageTooltip($record))
+                    // Ordenar por antigüedad es lo inverso de ordenar por fecha de inicio.
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query
+                        ->orderBy('fecha_inicio', $direction === 'asc' ? 'desc' : 'asc')),
+                TextColumn::make('fecha_limite')
+                    ->label('Fecha límite')
+                    ->state(fn (Task $record): string => app(LocalDateTimeFormatter::class)
+                        ->format($record->fecha_limite))
+                    ->placeholder('Sin fecha')
+                    ->color(fn (Task $record): string => $record->isOverdue() ? 'danger' : 'gray')
+                    ->sortable(),
+            ])
+            ->defaultSort('fecha_limite')
+            ->filters([
+                SelectFilter::make('estado')
+                    ->label('Estado')
+                    ->options(TaskStatus::options()),
+                SelectFilter::make('prioridad')
+                    ->label('Prioridad')
+                    ->options(TaskPriority::options()),
+                SelectFilter::make('tipo')
+                    ->label('Tipo')
+                    ->options(TaskType::options()),
+                Filter::make('activas')
+                    ->label('Sin resolver')
+                    ->default()
+                    ->query(fn (Builder $query): Builder => $query->active()),
+                Filter::make('vencidas')
+                    ->label('Vencidas')
+                    ->query(fn (Builder $query): Builder => $query->overdue()),
+                Filter::make('esperando_mucho')
+                    ->label('Esperando demasiado')
+                    ->query(fn (Builder $query): Builder => $query->waitingTooLong()),
+                TrashedFilter::make()
+                    ->label('Eliminados')
+                    ->trueLabel('Incluir eliminados')
+                    ->falseLabel('Solo eliminados')
+                    ->placeholder('Sin eliminados'),
+            ])
+            ->recordActions([
+                ViewAction::make()
+                    ->label('Ver detalles')
+                    ->modalHeading(fn (Task $record): string => "#{$record->id} · {$record->titulo}")
+                    ->modalWidth(Width::ThreeExtraLarge)
+                    ->schema(TaskInfolist::components())
+                    ->iconButton(),
+                Action::make('resolver')
+                    ->label('Resolver')
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->iconButton()
+                    ->color('success')
+                    ->authorize('update')
+                    ->requiresConfirmation()
+                    ->visible(fn (Task $record): bool => ! $record->estado->isClosed())
+                    ->action(fn (Task $record) => $record->update(['estado' => TaskStatus::Resuelta])),
+                Action::make('implementar')
+                    ->label('Marcar como implementada')
+                    ->modalDescription('Confirma que ya está aplicada en producción.')
+                    ->icon(Heroicon::OutlinedRocketLaunch)
+                    ->iconButton()
+                    ->color('teal')
+                    ->authorize('update')
+                    ->requiresConfirmation()
+                    ->visible(fn (Task $record): bool => $record->estado === TaskStatus::Resuelta)
+                    ->action(fn (Task $record) => $record->update(['estado' => TaskStatus::Implementada])),
+                EditAction::make()->label('Editar')->modalHeading(fn (Task $record): string => "Editar tarea #{$record->id}")->iconButton(),
+                DeleteAction::make()->label('Borrar')->iconButton(),
+                RestoreAction::make()->label('Restaurar')->iconButton(),
+                ForceDeleteAction::make()->label('Eliminar definitivamente')->iconButton(),
+            ])
+            ->recordActionsColumnLabel('Acciones')
+            ->recordAction(null)
+            ->recordUrl(null)
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('resolver')
+                        ->label('Resolver seleccionadas')
+                        ->color('success')
+                        ->authorizeIndividualRecords('update')
+                        ->requiresConfirmation()
+                        // Las ya implementadas no vuelven atrás.
+                        ->action(fn (Collection $records) => $records
+                            ->reject(fn (Task $task): bool => $task->estado->isClosed())
+                            ->each(fn (Task $task) => $task->update(['estado' => TaskStatus::Resuelta])))
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('implementar')
+                        ->label('Marcar seleccionadas como implementadas')
+                        ->color('teal')
+                        ->authorizeIndividualRecords('update')
+                        ->requiresConfirmation()
+                        ->modalDescription('Confirma que ya están aplicadas en producción.')
+                        ->action(fn (Collection $records) => $records->each(
+                            fn (Task $task) => $task->update(['estado' => TaskStatus::Implementada]),
+                        ))
+                        ->deselectRecordsAfterCompletion(),
+                    DeleteBulkAction::make()->label('Borrar seleccionadas'),
+                    RestoreBulkAction::make()->label('Restaurar seleccionadas'),
+                    ForceDeleteBulkAction::make()->label('Eliminar definitivamente las seleccionadas'),
+                ]),
+            ]);
+    }
+
+    /** «Hoy», «1 día», «12 días»…; si está resuelta, lo que tardó en resolverse. */
+    public static function ageLabel(Task $record): string
+    {
+        if ($record->estado->isClosed()) {
+            return $record->estado->label();
+        }
+
+        return static::daysText($record->ageDays()) ?? 'Hoy';
+    }
+
+    /** Fecha de inicio y, en las cerradas, cuándo se resolvieron, cuánto tardaron y cuándo se implementaron. */
+    public static function ageTooltip(Task $record): string
+    {
+        $formatter = app(LocalDateTimeFormatter::class);
+        $parts = ['Desde '.$formatter->format($record->fecha_inicio)];
+
+        if ($record->estado->isClosed()) {
+            $days = static::daysText($record->ageDays());
+
+            if ($record->resuelta_en) {
+                $parts[] = 'Resuelta el '.$formatter->format($record->resuelta_en)
+                    .($days ? " (en {$days})" : ' (el mismo día)');
+            } elseif ($days) {
+                $parts[] = "Resuelta en {$days}";
+            }
+
+            if ($record->implementada_en) {
+                $parts[] = 'Implementada el '.$formatter->format($record->implementada_en);
+            }
+        }
+
+        return implode(' · ', $parts);
+    }
+
+    /** "1 día", "N días" o null si es el mismo día. */
+    public static function daysText(int $days): ?string
+    {
+        return match ($days) {
+            0 => null,
+            1 => '1 día',
+            default => "{$days} días",
+        };
+    }
+}

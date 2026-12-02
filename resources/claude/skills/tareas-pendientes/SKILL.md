@@ -1,0 +1,106 @@
+---
+name: tareas-pendientes
+description: Consulta la BD del Gestor de tareas (claude-task-manager, donde el usuario apunta sus tareas) para ver las tareas pendientes de un proyecto, preparar el plan para resolverlas y, con la aprobación del usuario, implementarlas, hacer su commit y marcarlas como resueltas. Úsala desde cualquier proyecto cuando el usuario lo pida con frases como "revisa mis tareas pendientes", "qué tareas tengo", "tareas del gestor", "prepara el plan de las tareas", "/tareas-pendientes". No la uses por iniciativa propia.
+---
+
+# Tareas pendientes desde el Gestor de tareas
+
+El Gestor de tareas (`{{APP_DIR}}`, Laravel + MySQL) es donde el usuario apunta las tareas de todos sus proyectos. Esta skill las lee, prepara el plan para resolverlas **en el proyecto donde estás trabajando ahora** y, tarea a tarea y con la aprobación del usuario, las implementa, hace su commit y las marca como resueltas.
+
+En la BD solo se escribe en estos dos casos:
+
+- **Resolver una tarea** que el usuario ha aprobado (paso 9), con `$S resolver`: pasa el estado a «resuelta», guarda la causa del problema y la solución y pone la fecha de resolución.
+- **Asignar la carpeta** a un proyecto, cuando el usuario lo confirma (paso 1), con `$S asignar-carpeta`.
+
+Nada más: ni otros estados ni otros campos, salvo que el usuario lo pida expresamente.
+
+## Herramienta
+
+```sh
+S=~/.claude/skills/tareas-pendientes/tareas.sh
+$S carpeta              # tareas abiertas de los proyectos cuya carpeta es la del repo actual
+$S proyectos            # proyectos (con su carpeta) y nº de tareas abiertas
+$S listar "<proyecto>"  # tareas abiertas de un proyecto (nombre exacto o id); sin argumento, todas
+$S ver <id>             # detalle: descripción completa y rutas absolutas de las capturas
+$S resolver <id> "<solución>" ["<causa>"]    # estado «resuelta» + causa y solución
+$S asignar-carpeta <id_proyecto> <carpeta>   # escribe projects.carpeta (solo con confirmación)
+```
+
+"Abiertas" = estado `pendiente`, `en curso` o `esperando` (las `resuelta`/`implementada` ya están cerradas).
+
+## Reparto del trabajo entre modelos
+
+La sesión principal, con **Opus**, es la **orquestadora**: dirige el proceso de principio a fin y reparte el trabajo entre agentes según la complejidad de cada tarea. Se reserva para ella:
+
+- La coordinación: leer las tareas, valorar su complejidad, encargar el trabajo a los agentes con instrucciones precisas y revisar lo que devuelven antes de darlo por bueno.
+- Lo que se hace con el usuario: el plan, la presentación de cada tarea para su revisión, el commit y la resolución en la BD.
+- La investigación y la implementación **solo de las tareas de alta complejidad**.
+
+Clasifica cada tarea antes de repartirla:
+
+| Complejidad | Quién | Ejemplos |
+|---|---|---|
+| Alta | Opus (sesión principal) | Errores de causa desconocida o que cruzan varias capas, decisiones de diseño o arquitectura, migraciones de datos, seguridad, concurrencia, rendimiento que exige análisis, cambios con mucho riesgo |
+| Media | Agente con `model: "sonnet"` | Errores con causa acotada, funcionalidades que tocan varios archivos siguiendo patrones existentes, rendimiento con causa evidente |
+| Baja | Agente con `model: "haiku"` | Localizar un texto, campo o vista concretos, cambios de estilo o de textos, cambios en una sola pieza |
+
+- Para **investigar** usa agentes `Explore` (solo leen). Pueden ir en paralelo, uno por tarea.
+- Para **implementar** usa agentes `general-purpose`, de uno en uno, porque se trabaja una tarea cada vez. Dales los archivos, los pasos aprobados en el plan y cómo comprobarlo.
+- Opus revisa siempre el resultado del agente (el diff y las comprobaciones) antes de presentárselo al usuario. Si no es correcto, lo corrige o se lo vuelve a encargar.
+- Si en mitad del trabajo una tarea resulta más compleja de lo previsto, súbela de nivel.
+
+## Pasos
+
+1. **Identificar el proyecto y listar.** Cada proyecto del Gestor de tareas tiene un campo `carpeta` con el nombre de la carpeta de su repositorio. Ejecuta `$S carpeta` desde el repo actual: lista las tareas abiertas de los proyectos con esa carpeta (puede haber varios proyectos con la misma carpeta; agrupa por proyecto).
+   - Si termina con `SIN_PROYECTO` (código 3), ningún proyecto tiene esa carpeta. Ejecuta `$S proyectos`, propón el que mejor encaje (los nombres no suelen coincidir con las carpetas) y pregunta al usuario. Cuando lo confirme, ejecuta `$S asignar-carpeta <id> <carpeta>` para no volver a preguntar, y lista con `$S carpeta`. También puede rellenarlo él mismo en el Gestor de tareas (Proyectos → Editar → «Carpeta del código»).
+   - Si el usuario nombra un proyecto ("las de Vulntrack"), usa `$S listar "Vulntrack"`.
+   - Si pide "todas", usa `$S listar` sin argumento y agrupa por proyecto (avisa de que solo puedes investigar el código del proyecto actual).
+
+2. Si no hay tareas abiertas, dilo y termina.
+
+3. **Leer el detalle** de cada tarea con `$S ver <id>`. La `descripcion` suele traer el contexto real. Si hay capturas, ábrelas con Read (son imágenes de la app con el problema o lo que se quiere).
+
+4. **Investigar el código** del repo actual para cada tarea: dónde está lo afectado, causa probable si es una corrección, qué hay que tocar. Reparte la investigación según la complejidad de cada tarea (ver «Reparto del trabajo entre modelos»).
+
+5. **Entregar el plan** al usuario, en español:
+   - Resumen corto: cuántas tareas, cuáles vencidas o de prioridad alta.
+   - Orden recomendado (vencidas → prioridad alta → fecha límite → antigüedad; tareas `esperando` al final, indicando a qué/quién esperan, porque normalmente no se pueden resolver aún).
+   - Por cada tarea: `#id título` (tipo, prioridad, días abierta, límite), qué pide en una frase, archivos implicados como enlaces, pasos concretos, cómo comprobarlo, y dudas abiertas si la tarea es ambigua.
+   - El `tipo` corresponde a commits convencionales (funcionalidad=feat, correccion=fix, refactorizacion=refactor, rendimiento=perf, estilo=style, pruebas=test, documentacion=docs, mantenimiento=chore): úsalo para sugerir el mensaje de commit.
+
+6. **No empieces a implementar** hasta que el usuario apruebe el plan (o elija qué tarea atacar primero). Trabaja **una tarea cada vez**.
+
+7. **Implementar, comprobar y pedir revisión.** Haz la tarea, o encárgasela al agente que corresponda por su complejidad y revisa su trabajo, y compruébala (tests en verde o la verificación que indicaba el plan). Después **detente** y preséntasela al usuario para que la revise:
+   - Qué hiciste y por qué, archivos tocados como enlaces y cómo probarlo él mismo.
+   - El mensaje de commit que propones y la causa y la solución que guardarás.
+   - Pregunta si lo aprueba.
+
+   **No hagas commit ni marques la tarea como resuelta** hasta que lo apruebe expresamente: necesita comprobar que la solución es correcta y es lo que esperaba. Si pide cambios, aplícalos y vuelve a presentarla. Si quedó a medias, falló algo o depende de otra cosa, díselo.
+
+8. **Al aprobarla, commit de la tarea**, solo con ella:
+   - Añade solo los archivos de esa tarea (`git add <archivos>`, nunca `git add -A`). Si hay cambios ajenos en el árbol, déjalos fuera.
+   - Mensaje en convencional, con el tipo según el `tipo` de la tarea (ver paso 5), ámbito y descripción en español, al estilo de los commits del repo. Ej.: `perf(logs): acelerar la búsqueda por el campo Text`.
+   - Si estás en la rama principal (`main`/`master`), pregunta antes en qué rama hacerlo. No hagas push.
+
+9. **Marca la tarea como resuelta** justo después del commit:
+
+   ```sh
+   $S resolver <id> "<solución>" "<causa>"
+   ```
+
+   Cada una se guarda en su propio campo de la tarea (`causa` y `solucion`), que el Gestor de tareas muestra en la sección «Resolución». La `descripcion` no se toca.
+
+   - **Causa**: qué provocaba el problema, en una frase y en términos que el usuario entienda. Ej.: `La búsqueda por Text usaba LIKE '%...%' sin índice y recorría toda la tabla logs.`
+   - **Solución**: qué se cambió y dónde, en 1–2 frases, sin repetir el título. Ej.: `Índice FULLTEXT en logs.text y la búsqueda usa MATCH...AGAINST (LogController@index).`
+   - Si la tarea no era un problema (una funcionalidad nueva, documentación…) y no hay causa que explicar, omite el tercer argumento: solo se guarda la solución.
+   - Nunca menciones los tests (ni que se añadieron ni que pasan): al usuario no le interesan ahí.
+   - El comando también pone la fecha de resolución.
+   - «Resuelta» significa hecha pero aún no en producción. No la pases a «Implementada»: eso lo decide el usuario al desplegar.
+
+10. **Siguiente tarea.** Informa en una línea (`#id resuelta, commit <hash>`) y **continúa directamente** con la siguiente tarea del plan, volviendo al paso 7: la aprobación del usuario vale también para seguir. Si no quedan más, termina con un resumen de las tareas resueltas y sus commits.
+
+## Si algo falla
+
+- `mysql: command not found`: falta el cliente de MySQL en este equipo; díselo al usuario.
+- `mysql` no conecta: el servidor MySQL local puede estar parado o el `.env` del Gestor de tareas tiene otras credenciales; díselo al usuario.
+- Columna desconocida: el esquema del Gestor de tareas cambió. El original de esta skill está en el repositorio claude-task-manager (`resources/claude/skills/tareas-pendientes/`): ajústalo allí, revisando `database/migrations`, y reinstala con `php artisan tasks:install-skill`. No edites solo la copia instalada, porque se sobrescribe al reinstalar.

@@ -1,0 +1,56 @@
+# Modelo de datos (DER)
+
+![Diagrama entidad-relación](der.png)
+
+La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esquema, actualiza ese archivo y vuelve a generar `der.png`.
+
+## Tablas
+
+| Dominio | Tablas |
+|---|---|
+| Negocio | `organizations`, `projects`, `tasks` |
+| Usuarios | `users`, `sessions` |
+| Infraestructura | `notifications`, `jobs`, `failed_jobs`, `cache`, `cache_locks` |
+
+## Reglas del esquema
+
+- **Usuarios globales.** Un usuario no pertenece a ninguna organización y no tiene roles: atiende todas las organizaciones **activas**. Por eso no hay tabla pivote entre usuarios y organizaciones.
+- **Organización como tenant.** Filament separa los datos por organización. `projects` y `tasks` tienen `organization_id`.
+- **`tasks.organization_id` es una desnormalización intencionada.** Se podría deducir del proyecto, pero se mantiene por dos motivos:
+  - Filament filtra y asigna el tenant a través de esa columna (relación `BelongsTo`).
+  - Las consultas del tablero, los widgets y los avisos filtran por organización sin pasar por `projects`, usando índices compuestos.
+- **Coherencia tarea-proyecto.** La FK compuesta `tasks(project_id, organization_id)` → `projects(id, organization_id)` impide en la base de datos que una tarea apunte a un proyecto de otra organización. Por eso `projects` tiene el índice único `(id, organization_id)`.
+- **Borrado lógico.** `organizations`, `projects` y `tasks` usan `deleted_at`. El borrado físico se propaga en cascada: organización → proyectos → tareas.
+
+## Campos con valores fijos (enums de PHP)
+
+| Campo | Valores | Por defecto |
+|---|---|---|
+| `projects.estado` | `activo`, `en pausa`, `cerrado` | `activo` |
+| `tasks.tipo` | `funcionalidad`, `correccion`, `refactorizacion`, `rendimiento`, `estilo`, `pruebas`, `documentacion`, `mantenimiento` (tipos de commit de git: feat, fix, refactor, perf, style, test, docs, chore) | `funcionalidad` (las tareas anteriores al campo quedan en `null`) |
+| `tasks.origen` | `reunion`, `whatsapp`, `llamada`, `propia` | `propia` |
+| `tasks.prioridad` | `baja`, `normal`, `alta` | `normal` |
+| `tasks.estado` | `pendiente`, `en curso`, `esperando`, `resuelta` (hecha, sin aplicar en producción), `implementada` (ya en producción) | `pendiente` |
+
+## Fecha de inicio de `tasks`
+
+`fecha_inicio` (solo fecha, hora local) es el día en que se pidió o se decidió hacer la tarea. Se elige en el formulario, por defecto hoy y nunca en el futuro; si no llega, `TaskObserver` pone hoy. De ella sale la antigüedad (`Task::ageDays()`): días hasta hoy, o hasta `resuelta_en` si ya está resuelta. Las tareas anteriores a este campo tomaron la fecha local de su `created_at`.
+
+## Campos automáticos de `tasks`
+
+`TaskObserver` rellena estos campos; no se editan a mano:
+
+- `esperando_desde`: se fija al pasar a «esperando» y se borra, junto con `esperando_a`, al salir de ese estado. Si el estado es «esperando», `esperando_a` es obligatorio.
+- `resuelta_en`: se fija al resolver la tarea (pasar a «resuelta» o directamente a «implementada») y se borra si se reabre. Pasar de «resuelta» a «implementada» lo conserva.
+- `implementada_en`: se fija al pasar a «implementada» y se borra al salir de ese estado.
+- `vencida_avisada_en`: la marca `tasks:notify-overdue` para avisar una sola vez de cada tarea vencida. Se borra si cambia `fecha_limite`.
+
+## Índices de `tasks`
+
+| Índice | Uso |
+|---|---|
+| `(organization_id, estado, fecha_limite)` | Vencidas, hoy, próximas y tablero |
+| `(organization_id, estado, esperando_desde)` | Tareas que llevan demasiado tiempo esperando |
+| `(organization_id, estado, resuelta_en)` | Columna «Resueltas» del tablero (últimos días) |
+| `(organization_id, estado, implementada_en)` | Columna «Implementadas» del tablero (últimos días) |
+| `(project_id, organization_id)` | FK compuesta y tareas por proyecto |
