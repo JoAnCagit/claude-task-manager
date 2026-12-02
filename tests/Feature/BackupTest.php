@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\BackupRestore;
 use App\Models\Organization;
 use App\Services\DatabaseBackup;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +52,33 @@ it('la restauración recupera los datos tal como estaban en la copia', function 
     DB::purge();
 
     expect(Organization::pluck('nombre')->all())->toBe(['Original']);
+});
+
+it('antes de restaurar guarda una copia del estado actual, que sirve para deshacer', function (): void {
+    $this->artisan('backup:run')->assertSuccessful();
+    Organization::create(['nombre' => 'Posterior', 'color' => '#2563EB', 'activa' => true]);
+
+    // En el mismo segundo que la copia restaurada: el sufijo evita que la de seguridad la sobrescriba.
+    $this->artisan('backup:restore', ['--force' => true])->assertSuccessful();
+    DB::purge();
+    expect(Organization::pluck('nombre')->all())->toBe(['Original']);
+
+    $safety = collect(app(DatabaseBackup::class)->list())
+        ->first(fn (string $file): bool => str_contains($file, '-'.BackupRestore::SAFETY_SUFFIX.'.'));
+    expect($safety)->not->toBeNull()
+        ->and(app(DatabaseBackup::class)->list())->toHaveCount(2);
+
+    $this->artisan('backup:restore', ['file' => $safety, '--force' => true, '--sin-copia' => true])->assertSuccessful();
+    DB::purge();
+    expect(Organization::orderBy('nombre')->pluck('nombre')->all())->toBe(['Original', 'Posterior']);
+});
+
+it('con --sin-copia no guarda la copia del estado actual', function (): void {
+    $this->artisan('backup:run')->assertSuccessful();
+
+    $this->artisan('backup:restore', ['--force' => true, '--sin-copia' => true])->assertSuccessful();
+
+    expect(app(DatabaseBackup::class)->list())->toHaveCount(1);
 });
 
 it('la prueba de restauración completa no toca los datos reales', function (): void {

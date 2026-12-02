@@ -28,7 +28,11 @@ class DatabaseBackup
         return (string) config('database.connections.'.config('database.default').'.driver');
     }
 
-    public function create(): string
+    /**
+     * @param  string|null  $suffix  Se añade tras la fecha (p. ej. «antes-de-restaurar»), para distinguir la copia
+     *                               y que no coincida en nombre con otra hecha en el mismo segundo.
+     */
+    public function create(?string $suffix = null): string
     {
         if (! is_dir($this->directory()) && ! mkdir($this->directory(), 0700, true) && ! is_dir($this->directory())) {
             throw new RuntimeException("No se pudo crear la carpeta de copias: {$this->directory()}");
@@ -40,7 +44,8 @@ class DatabaseBackup
             'sqlite' => 'sqlite.gz',
             default => throw new RuntimeException("Motor de base de datos no soportado para copias: {$driver}"),
         };
-        $file = $this->directory().'/'.self::PREFIX.now()->utc()->format('Ymd-His').'.'.$extension;
+        $suffix = filled($suffix) ? '-'.$suffix : '';
+        $file = $this->directory().'/'.self::PREFIX.now()->utc()->format('Ymd-His').$suffix.'.'.$extension;
 
         try {
             $driver === 'sqlite' ? $this->dumpSqlite($file) : $this->dumpMysql($file);
@@ -65,7 +70,7 @@ class DatabaseBackup
         }
 
         // Se ordena por la fecha del nombre (Ymd-His), no por la ruta, para mezclar bien los prefijos.
-        $stamp = fn (string $file): string => preg_match('/(\d{8}-\d{6})\./', basename($file), $m) ? $m[1] : '';
+        $stamp = fn (string $file): string => preg_match('/(\d{8}-\d{6})[.-]/', basename($file), $m) ? $m[1] : '';
         usort($files, fn (string $a, string $b): int => $stamp($b) <=> $stamp($a));
 
         return $files;
