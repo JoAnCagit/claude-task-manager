@@ -65,7 +65,7 @@ return [
     |
     */
 
-    'timezone' => 'America/Havana',
+    'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     /*
     |--------------------------------------------------------------------------

@@ -24,7 +24,7 @@ Si la tarea depende de alguien o de algo, ponla en **Esperando** y escribe de qu
 
 | Aviso | Cuándo | Contenido |
 |---|---|---|
-| Resumen diario | 8:00 (hora de Cuba) | Atrasadas, vencen hoy, próximos 3 días y tareas esperando 3 días o más (`TASK_WAITING_ALERT_AFTER_DAYS`). Si no hay nada, no se envía |
+| Resumen diario | 8:00 (zona horaria de la aplicación) | Atrasadas, vencen hoy, próximos 3 días y tareas esperando 3 días o más (`TASK_WAITING_ALERT_AFTER_DAYS`). Si no hay nada, no se envía |
 | Vencida | Cada 5 minutos | Una sola vez por fecha límite |
 
 Un aviso por organización, por correo y en la campana del panel.

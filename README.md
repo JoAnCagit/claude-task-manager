@@ -1,102 +1,160 @@
-# Centro de Control de Proyectos y Tareas
+<p align="center">
+  <img src="public/logo.svg" alt="" width="96" height="96">
+</p>
 
-Aplicación personal para organizar proyectos, personas y tareas por organización. Usa Laravel 13, Filament 4, PHP 8.3 o superior y MySQL.
+<h1 align="center">Claude Task Manager</h1>
 
-## Instalación local
+<p align="center">
+  Gestor de tareas por proyecto, resueltas con Claude Code.<br>
+  <sub>Manage project tasks and let Claude Code resolve them.</sub>
+</p>
 
-1. Instala dependencias y prepara el entorno:
+<p align="center">
+  <img src="https://img.shields.io/badge/PHP-8.3%2B-777BB4" alt="PHP 8.3+">
+  <img src="https://img.shields.io/badge/Laravel-13-FF2D20" alt="Laravel 13">
+  <img src="https://img.shields.io/badge/Filament-4-FDAE4B" alt="Filament 4">
+  <img src="https://img.shields.io/badge/licencia-MIT-green" alt="Licencia MIT">
+</p>
+
+---
+
+Apunta las tareas de todos tus proyectos en un solo panel y deja que **Claude Code** las resuelva desde el repositorio de cada proyecto: lee las tareas abiertas, prepara un plan y, tarea a tarea y con tu aprobación, implementa el cambio, hace el commit y la marca como resuelta guardando la causa y la solución.
+
+La idea de fondo es sencilla: **qué tengo pendiente, qué está resuelto y de qué o de quién dependo**.
+
+## Características
+
+- **Organizaciones** separadas (cada una con su nombre y color), con un selector en la barra superior para cambiar entre ellas.
+- **Proyectos** con sus tareas pendientes, atrasadas, resueltas e implementadas.
+- **Tareas** con prioridad, tipo, fecha de inicio y fecha límite, descripción y capturas de pantalla.
+- **Estados:** Pendiente → En curso → Esperando → Resuelta → Implementada. En «Esperando» se indica de quién o de qué depende y se cuentan los días de espera. Al resolver se registran la *causa del problema* y la *solución*.
+- **Resumen:** atrasadas, vencen hoy, próximos días y lo que lleva tiempo esperando.
+- **Tablero kanban:** arrastra las tarjetas entre columnas (en móvil, con el menú «Mover a…»).
+- **Captura rápida** con `Alt+N` desde cualquier página.
+- **Avisos** por correo y en la campana del panel: resumen diario y aviso inmediato de tareas vencidas.
+- **Copias de seguridad** diarias de la base de datos, verificadas y con restauración.
+
+La interfaz está en español.
+
+## Cómo funciona con Claude Code
+
+El proyecto incluye la skill `tareas-pendientes` para [Claude Code](https://claude.com/claude-code). Una vez instalada, desde el repositorio de cualquier proyecto:
+
+```text
+/tareas-pendientes
+```
+
+Claude identifica el proyecto por el nombre de la carpeta del repositorio, lista sus tareas abiertas y prepara el plan. Con tu aprobación, resuelve cada tarea, hace su commit y la marca como resuelta en el gestor, con la causa y la solución.
+
+La skill consulta directamente la base de datos MySQL de esta aplicación, así que necesita `bash` y el cliente `mysql` en el equipo donde trabajas con Claude Code.
+
+1. **Instálala** desde la carpeta de esta aplicación (vuelve a ejecutarlo para actualizarla):
 
    ```bash
-   composer install
-   cp .env.example .env
-   php artisan key:generate
+   php artisan tasks:install-skill
    ```
 
-2. Crea una base de datos MySQL y configura en `.env` `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD`.
+   Se copia en `~/.claude/skills/tareas-pendientes` y apunta a esta instalación y a la base de datos de su `.env`.
 
-3. Configura el correo y la contraseña inicial del administrador en `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Usa una contraseña robusta; las credenciales se guardan en `.env`, nunca en el repositorio.
+2. **Asocia cada proyecto a su repositorio:** en *Proyectos → Editar*, rellena «Carpeta del código» con el nombre de la carpeta del repositorio. Si falta, Claude te propone el proyecto y la guarda cuando lo confirmas.
 
-4. Crea el esquema y carga los datos de ejemplo:
+3. **Úsala** con `/tareas-pendientes` dentro del repositorio del proyecto.
 
-   ```bash
-   php artisan migrate --seed
-   ```
+También puedes marcar una tarea como resuelta desde la terminal:
 
-   El seeder es repetible: crea el administrador (`ADMIN_EMAIL` / `ADMIN_PASSWORD` del `.env`) y las tres organizaciones, sin proyectos ni tareas.
+```bash
+php artisan tasks:resolve <id> "Qué se hizo" --causa="Qué lo provocaba"
+```
 
-5. Inicia el servidor:
+El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](resources/claude/skills/tareas-pendientes/): los cambios se hacen allí y se reinstala.
 
-   ```bash
-   php artisan serve
-   ```
+## Requisitos
 
-   Abre `http://localhost:8000`. La página principal conduce al panel, donde podrás entrar con el administrador y elegir una organización.
+- PHP 8.3 o superior y Composer
+- MySQL 8 o MariaDB
+- `bash` y el cliente `mysql`, para la skill de Claude Code
 
-   En el panel, «Configuración → Organizaciones» permite crear organizaciones y editar su nombre y color. El usuario actual queda asociado automáticamente a las organizaciones que cree.
+## Instalación
 
-## Desarrollo y pruebas
+```bash
+git clone https://github.com/JoAnCagit/claude-task-manager.git
+cd claude-task-manager
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Crea una base de datos MySQL y completa en `.env`:
+
+- `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`
+- `ADMIN_EMAIL` y `ADMIN_PASSWORD`: el usuario administrador inicial. Usa una contraseña robusta.
+
+Crea el esquema, el administrador y unas organizaciones de ejemplo, y enlaza el almacenamiento público (para las capturas de las tareas):
+
+```bash
+php artisan migrate --seed
+php artisan storage:link
+php artisan serve
+```
+
+Abre `http://localhost:8000` y entra con el administrador. El seeder se puede repetir: no duplica datos ni crea proyectos ni tareas.
+
+Para los avisos y las copias programadas, deja en marcha también el programador y la cola:
+
+```bash
+php artisan schedule:work
+php artisan queue:work
+```
+
+## Configuración
+
+Las variables están en [`.env.example`](.env.example). Las más importantes:
+
+| Variable | Para qué | Por defecto |
+| --- | --- | --- |
+| `APP_NAME` | Nombre que se muestra en el panel y en el navegador | `Gestor de tareas` |
+| `APP_TIMEZONE` | Zona horaria en la que se muestran las fechas y se programan los avisos | `UTC` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador que crea el seeder | — |
+| `TASK_DIGEST_TIME` | Hora del resumen diario | `08:00` |
+| `TASK_DIGEST_UPCOMING_DAYS` | Días hacia delante que incluye el resumen | `3` |
+| `TASK_WAITING_ALERT_AFTER_DAYS` | Días esperando a partir de los que se avisa | `3` |
+| `TASK_NOTIFICATION_CHANNELS` | Canales de aviso | `mail,database` |
+| `MAIL_*` | Envío de correo (con `log` solo se escribe en el log) | `log` |
+| `BACKUP_PATH`, `BACKUP_KEEP_DAYS`, `BACKUP_TIME` | Copias de seguridad | `storage/app/private/backups`, `14`, `02:00` |
+
+Las fechas se guardan en UTC y se muestran en la zona horaria de `APP_TIMEZONE` (por ejemplo `Europe/Madrid` o `America/Mexico_City`). Las horas del resumen y de las copias se interpretan en esa zona.
+
+## Avisos
+
+- **Resumen diario:** atrasadas, vencen hoy, próximos días y tareas esperando desde hace tiempo. Uno por organización y por usuario; si no hay nada que contar, no se envía.
+- **Tarea vencida:** se revisa cada 5 minutos y se avisa una sola vez por fecha límite.
+
+Ejecución manual: `php artisan tasks:send-digest` (con `--organization=ID` y `--dry-run`) y `php artisan tasks:notify-overdue`.
+
+## Copias de seguridad
+
+- `php artisan backup:run`: copia comprimida de la base de datos (`mysqldump`), verificada, con borrado de las antiguas. Se programa a diario.
+- `php artisan backup:verify [archivo] [--full]`: comprueba una copia; con `--full` la restaura en una base temporal y cuenta registros. Se programa cada semana.
+- `php artisan backup:restore [archivo] [--force]`: restaura una copia sobre la base actual. Es destructivo y pide confirmación.
+
+## Despliegue
+
+La guía de producción (Nginx con HTTPS, servicios systemd para la cola y el programador, actualizaciones y base de datos) está en [`doc/DESPLIEGUE.md`](doc/DESPLIEGUE.md).
+
+## Documentación
+
+- [`doc/FLUJO_DE_USO.md`](doc/FLUJO_DE_USO.md): guía corta de uso.
+- [`doc/DER.md`](doc/DER.md): modelo de datos y reglas del esquema.
+
+## Desarrollo
 
 ```bash
 php artisan test
 vendor/bin/pint
 ```
 
-La aplicación usa español y presenta las fechas en `America/Havana`; las fechas con hora se almacenan en UTC. El aislamiento entre organizaciones se valida en los recursos de Filament y en los modelos.
+Los estilos de las vistas personalizadas van en línea, porque el CSS compilado de Filament no incluye las clases de Tailwind que él no usa.
 
-## Configuración
+## Licencia
 
-Las variables principales están documentadas en `.env.example`: conexión MySQL y su zona de sesión UTC, idioma, datos iniciales del administrador, días de espera que disparan aviso (`TASK_WAITING_ALERT_AFTER_DAYS`). No subas el archivo `.env` ni sus credenciales al control de versiones.
-
-## Avisos (fase 5)
-
-- **Resumen diario** a las 8:00 (hora de Cuba, `TASK_DIGEST_TIME`): atrasadas, vencen hoy, próximos 3 días (`TASK_DIGEST_UPCOMING_DAYS`) y tareas esperando desde hace tiempo. Es un aviso por organización y por usuario; si no hay nada que mostrar, no se envía.
-- **Aviso inmediato** de tareas que pasan a vencidas (se revisa cada 5 minutos, una sola vez por fecha límite).
-- **Canales:** correo y notificaciones del panel (campana). Se configuran en `TASK_NOTIFICATION_CHANNELS`; se pueden añadir otros canales de Laravel (Telegram, etc.). Configura `MAIL_*` en `.env` (por defecto `MAIL_MAILER=log` solo escribe el correo en el log).
-- **Ejecución manual:** `php artisan tasks:send-digest` (opciones `--organization=ID` y `--dry-run`) y `php artisan tasks:notify-overdue`.
-- **Programador y cola:** los avisos se envían por cola. Para desarrollo: `php artisan schedule:work` y `php artisan queue:work` (en producción, como servicios; ver `doc/DESPLIEGUE.md`).
-
-Las copias de seguridad y el despliegue se describen en la sección siguiente.
-
-## Cómo se usa
-
-Una sola idea: **qué tengo pendiente, qué está resuelto y de qué o de quién dependo**. Guía corta en [`doc/FLUJO_DE_USO.md`](doc/FLUJO_DE_USO.md).
-
-- **Crear tareas:** botón «Crear tarea» en Tareas, o `Alt+N` desde cualquier página (título, proyecto, fecha).
-- **Estados:** Pendiente, En curso, Esperando y Resuelta. En «Esperando» se escribe a quién o a qué se espera; todo lo demás va en la *Descripción*. Al resolverla se apuntan la *Causa del problema* y la *Solución*.
-- **Hoy:** atrasadas, vencen hoy, próximos 7 días y lo que lleva esperando días.
-- **Tablero:** arrastra tarjetas entre columnas (en móvil, menú «Mover a…»).
-- **Proyectos:** pendientes, atrasadas y resueltas, y el detalle con sus tareas por estado.
-
-## Tareas desde Claude Code
-
-La skill «tareas-pendientes» permite que Claude Code, desde el repositorio de cualquier proyecto, lea sus tareas abiertas, prepare un plan para resolverlas y, tarea a tarea y con tu aprobación, las implemente, haga su commit y las marque como resueltas.
-
-1. Instálala desde esta aplicación (vuelve a ejecutarlo para actualizarla cuando cambie):
-
-   ```bash
-   php artisan tasks:install-skill
-   ```
-
-   Se copia en `~/.claude/skills/tareas-pendientes`, apuntando a esta copia de la aplicación y a la base de datos de su `.env`. Necesita `bash` y el cliente `mysql`.
-
-2. En cada proyecto, rellena «Carpeta del código» con el nombre de la carpeta de su repositorio (en tu equipo). Si falta, Claude te propone el proyecto y la guarda al confirmarlo.
-
-3. En Claude Code, dentro del repositorio del proyecto: `/tareas-pendientes`.
-
-El original de la skill está en `resources/claude/skills/tareas-pendientes/`; los cambios se hacen allí y se reinstala.
-
-## Despliegue y copias de seguridad (fase 8)
-
-La guía completa está en [`doc/DESPLIEGUE.md`](doc/DESPLIEGUE.md) (Nginx con HTTPS, servicios systemd para la cola y el programador, actualización y base de datos).
-
-- `php artisan backup:run`: copia comprimida de la base de datos (MySQL con `mysqldump`; SQLite en desarrollo), verificada y con borrado de copias antiguas. Se programa a diario a las 2:00 (hora de Cuba).
-- `php artisan backup:verify [archivo] [--full]`: comprueba una copia; con `--full` la restaura en una base temporal y cuenta registros (semanal, domingos 3:30).
-- `php artisan backup:restore [archivo] [--force]`: restaura una copia sobre la base actual (destructivo; pide confirmación).
-- Variables: `BACKUP_PATH`, `BACKUP_KEEP_DAYS`, `BACKUP_TIME`.
-
-## Otros
-
-- **Modelo de datos**: el diagrama entidad-relación y las reglas del esquema están en [`doc/DER.md`](doc/DER.md).
-- **Usuarios globales**: no pertenecen a ninguna organización ni tienen roles; todos atienden todas las organizaciones activas.
-- Los estilos propios de las vistas personalizadas van en línea: el CSS compilado de Filament no incluye clases de Tailwind que él no use.
-- **Organizaciones** («Configuración → Organizaciones»): lista todas las organizaciones (activas e inactivas), no solo la seleccionada. Permite crear, editar (nombre, color, activa) y abrir otra organización. Solo muestra datos de la propia organización, nunca sus tareas.
+[MIT](LICENSE)

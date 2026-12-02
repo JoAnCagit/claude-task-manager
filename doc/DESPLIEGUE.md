@@ -178,7 +178,7 @@ sudo systemctl status claude-task-manager-queue claude-task-manager-scheduler
 ```
 
 - **Cola** (`queue:work`): envía los avisos por correo.
-- **Programador** (`schedule:work`): lanza el resumen diario (8:00 hora de Cuba), el aviso de vencidas (cada 5 min) y las copias de seguridad.
+- **Programador** (`schedule:work`): lanza el resumen diario (8:00 en la zona horaria de la aplicación, `APP_TIMEZONE`), el aviso de vencidas (cada 5 min) y las copias de seguridad.
 
 Comprueba los trabajos programados con `php artisan schedule:list`. Los registros están en `storage/logs/` y en `journalctl -u claude-task-manager-queue`.
 
@@ -192,7 +192,7 @@ TU-USUARIO ALL=(root) NOPASSWD: /bin/systemctl restart claude-task-manager-queue
 
 | Qué | Cuándo | Comando |
 |---|---|---|
-| Copia comprimida de la base de datos (con verificación) | Cada día a las 2:00 (hora de Cuba, `BACKUP_TIME`) | `php artisan backup:run` |
+| Copia comprimida de la base de datos (con verificación) | Cada día a las 2:00 (zona horaria de la aplicación, `BACKUP_TIME`) | `php artisan backup:run` |
 | Prueba de restauración completa en una base temporal | Cada domingo a las 3:30 | `php artisan backup:verify --full` |
 
 - Las copias están en `storage/app/private/backups/` (cambia la carpeta con `BACKUP_PATH`), con permisos `600`. Se conservan `BACKUP_KEEP_DAYS` días (14 por defecto); la más reciente nunca se borra.
