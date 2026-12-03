@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Filament\Resources\Tasks\TaskResource;
+
 class TaskOverdueNotification extends TaskNotification
 {
     protected function subject(): string
@@ -14,5 +16,16 @@ class TaskOverdueNotification extends TaskNotification
     protected function sectionTitles(): array
     {
         return ['vencidas' => 'Pasaron a vencidas'];
+    }
+
+    protected function tasksUrl(): string
+    {
+        return TaskResource::getUrl(
+            'index',
+            ['filters' => ['vencidas' => ['isActive' => true]]],
+            isAbsolute: false,
+            panel: 'admin',
+            tenant: $this->organization,
+        );
     }
 }
