@@ -56,3 +56,51 @@ it('avisa una sola vez de una tarea vencida y otra vez si cambia la fecha', func
     $this->artisan('tasks:notify-overdue')->assertSuccessful();
     Notification::assertSentToTimes($this->user, TaskOverdueNotification::class, 2);
 });
+
+it('la campanita nombra cada tarea vencida con un enlace a su detalle', function (): void {
+    $task = ($this->make)(['titulo' => 'Renovar <script>alert(1)</script> dominio', 'fecha_limite' => now()->subHour()]);
+
+    $body = (new TaskOverdueNotification($this->org, ['vencidas' => collect([$task->load('project')])]))
+        ->toDatabase($this->user)['body'];
+
+    expect($body)
+        ->toContain("#{$task->id} Renovar &lt;script&gt;alert(1)&lt;/script&gt; dominio (Proyecto A)")
+        ->toContain("/organizacion/{$this->org->id}/")
+        ->toContain("tableActionRecord={$task->id}")
+        ->not->toContain('<script>');
+});
+
+it('la campanita lista cinco tareas por apartado y resume el resto', function (): void {
+    $tasks = collect(range(1, 7))->map(fn (int $n) => ($this->make)(['titulo' => "Tarea {$n}", 'fecha_limite' => now()->subHour()])->load('project'));
+
+    $body = (new TaskOverdueNotification($this->org, ['vencidas' => $tasks]))->toDatabase($this->user)['body'];
+
+    expect($body)
+        ->toContain('Pasaron a vencidas (7)')
+        ->toContain('Tarea 5')
+        ->not->toContain('Tarea 6')
+        ->toContain('y 2 más');
+});
+
+it('el botón de la campanita abre la tarea cuando el aviso trae solo una', function (): void {
+    $task = ($this->make)(['fecha_limite' => now()->subHour()])->load('project');
+
+    $action = (new TaskOverdueNotification($this->org, ['vencidas' => collect([$task])]))
+        ->toDatabase($this->user)['actions'][0];
+
+    expect($action['label'])->toBe('Ver tarea')
+        ->and($action['url'])->toBe("/admin/organizacion/{$this->org->id}/tasks?tableAction=view&tableActionRecord={$task->id}");
+});
+
+it('el botón de la campanita abre la lista de vencidas cuando el aviso trae varias', function (): void {
+    $tasks = collect([
+        ($this->make)(['fecha_limite' => now()->subHour()])->load('project'),
+        ($this->make)(['fecha_limite' => now()->subHours(2)])->load('project'),
+    ]);
+
+    $action = (new TaskOverdueNotification($this->org, ['vencidas' => $tasks]))
+        ->toDatabase($this->user)['actions'][0];
+
+    expect($action['label'])->toBe('Ver tareas')
+        ->and(urldecode($action['url']))->toBe("/admin/organizacion/{$this->org->id}/tasks?filters[vencidas][isActive]=1");
+});

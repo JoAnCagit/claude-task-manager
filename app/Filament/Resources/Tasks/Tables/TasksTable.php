@@ -126,10 +126,6 @@ class TasksTable
                 SelectFilter::make('tipo')
                     ->label('Tipo')
                     ->options(TaskType::options()),
-                Filter::make('activas')
-                    ->label('Sin resolver')
-                    ->default()
-                    ->query(fn (Builder $query): Builder => $query->active()),
                 Filter::make('vencidas')
                     ->label('Vencidas')
                     ->query(fn (Builder $query): Builder => $query->overdue()),

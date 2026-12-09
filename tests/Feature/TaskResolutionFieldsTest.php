@@ -45,9 +45,9 @@ it('el detalle muestra la descripción y la resolución por separado', function 
         'solucion' => 'Ahora admite contenedores.*',
     ]);
 
-    // El filtro «activas» (por defecto) oculta las cerradas.
+    // La pestaña por defecto («Sin resolver») oculta las cerradas.
     Livewire::test(ListTasks::class)
-        ->removeTableFilter('activas')
+        ->set('activeTab', 'todas')
         ->mountAction(TestAction::make('view')->table($task))
         ->assertMountedActionModalSee(['Proyecto A', 'Fecha de inicio', 'Descripción', 'Da un error genérico.', 'Resolución', 'Causa del problema', 'No admitía comodines.', 'Solución', 'Ahora admite contenedores.*']);
 });
