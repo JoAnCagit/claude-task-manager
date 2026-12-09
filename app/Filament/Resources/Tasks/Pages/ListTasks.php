@@ -2,14 +2,20 @@
 
 namespace App\Filament\Resources\Tasks\Pages;
 
+use App\Enums\TaskStatus;
 use App\Filament\Resources\Tasks\TaskResource;
 use App\Models\Project;
 use Filament\Actions\CreateAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Facades\FilamentView;
 use Filament\Tables\View\TablesRenderHook;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Blade;
 use Livewire\Attributes\Url;
@@ -21,8 +27,29 @@ class ListTasks extends ListRecords
     #[Url(as: 'proyecto')]
     public ?string $projectId = null;
 
+    /**
+     * Las pestañas salen de su sitio habitual (sobre la tabla) y se pintan en la cabecera.
+     */
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+            EmbeddedTable::make(),
+            RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+        ]);
+    }
+
     public function boot(): void
     {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
+            fn (): string => Blade::render(
+                '<div class="me-auto">{{ $tabs }}</div>',
+                ['tabs' => Schema::make($this)->components([$this->getTabsContentComponent()])],
+            ),
+            scopes: static::class,
+        );
+
         FilamentView::registerRenderHook(
             TablesRenderHook::TOOLBAR_START,
             fn (): string => Blade::render(<<<'BLADE'
@@ -73,6 +100,42 @@ class ListTasks extends ListRecords
     protected function projectSessionKey(): string
     {
         return 'tareas.proyecto.'.Filament::getTenant()?->getKey();
+    }
+
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return 'sin-resolver';
+    }
+
+    /**
+     * Pestañas: sin resolver (por defecto), una por estado y todas, cada una con su cantidad.
+     *
+     * @return array<string, Tab>
+     */
+    public function getTabs(): array
+    {
+        $tabs = [
+            'sin-resolver' => Tab::make('Sin resolver')
+                ->badge(fn (): int => $this->countTasks(fn (Builder $query): Builder => $query->whereNotIn('estado', TaskStatus::closedValues())))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotIn('estado', TaskStatus::closedValues())),
+        ];
+
+        foreach ([TaskStatus::Pendiente, TaskStatus::Esperando, TaskStatus::EnCurso, TaskStatus::Resuelta, TaskStatus::Implementada] as $status) {
+            $tabs[$status->value] = Tab::make($status->label())
+                ->badge(fn (): int => $this->countTasks(fn (Builder $query): Builder => $query->where('estado', $status->value)))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('estado', $status->value));
+        }
+
+        $tabs['todas'] = Tab::make('Todas')->badge(fn (): int => $this->countTasks(fn (Builder $query): Builder => $query));
+
+        return $tabs;
+    }
+
+    protected function countTasks(callable $scope): int
+    {
+        return $scope(static::getResource()::getEloquentQuery())
+            ->when(filled($this->projectId), fn (Builder $query): Builder => $query->where('project_id', $this->projectId))
+            ->count();
     }
 
     protected function getHeaderActions(): array
