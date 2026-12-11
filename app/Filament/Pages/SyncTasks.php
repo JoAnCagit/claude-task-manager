@@ -12,12 +12,15 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -43,23 +46,17 @@ class SyncTasks extends Page
         return 'Tareas';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string|Htmlable|null
     {
-        return 'Comparte los proyectos y tareas de la organización activa con el resto del equipo mediante un archivo. Quien lo importa recibe lo que falta y actualiza lo que el archivo trae más reciente.';
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [$this->importAction(), $this->exportAction()];
+        return new HtmlString('<span style="font-size: 0.75rem; line-height: 1rem;">'.e('Comparte los proyectos y tareas de la organización activa con el resto del equipo mediante un archivo. Quien lo importa recibe lo que falta y actualiza lo que el archivo trae más reciente.').'</span>');
     }
 
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            Actions::make([$this->exportAction(), $this->importAction()])->key('acciones'),
             Section::make('Cómo se sincroniza')
                 ->schema([
-                    Text::make('Primera vez: quien lidera el equipo exporta los proyectos (sin fecha) y cada miembro los importa en su instalación.'),
-                    Text::make('Después: cualquiera exporta sus novedades indicando «Solo cambios desde» y los demás las importan.'),
                     Text::make('Se importa siempre en la organización activa. Una tarea nueva se añade y una que ya existe se actualiza solo si la del archivo es más reciente (por ejemplo, al pasarla a resuelta o implementada). Nunca se borra nada.'),
                     Text::make('Si un proyecto del archivo no existe en la organización activa pero sí en otra, no se importa: se avisa para que lo importes desde la organización correcta. Si no existe en ninguna, se crea en la activa.'),
                     Text::make('Las capturas de pantalla de las tareas no viajan en el archivo.'),

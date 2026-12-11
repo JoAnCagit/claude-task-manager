@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\TaskSync;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -235,14 +236,14 @@ describe('página', function (): void {
     });
 
     it('aparece en el menú y se abre', function (): void {
-        $this->get(SyncTasks::getUrl(tenant: $this->org))->assertOk()->assertSee('Sincronizar tareas');
+        $this->get(SyncTasks::getUrl(tenant: $this->org))->assertOk()->assertSee('Sincronizar tareas')->assertSee('Exportar')->assertSee('Importar');
     });
 
     it('exporta un archivo descargable con los proyectos elegidos', function (): void {
         ($this->task)(['titulo' => 'Exportable']);
 
         Livewire::test(SyncTasks::class)
-            ->callAction('exportar', ['proyectos' => [$this->project->id], 'desde' => null])
+            ->callAction(TestAction::make('exportar')->schemaComponent('acciones', schema: 'content'), ['proyectos' => [$this->project->id], 'desde' => null])
             ->assertFileDownloaded(contentType: 'application/json');
     });
 
@@ -252,7 +253,7 @@ describe('página', function (): void {
         ($this->wipe)();
 
         Livewire::test(SyncTasks::class)
-            ->callAction('importar', ['archivo' => UploadedFile::fake()->createWithContent('tareas.json', $json)])
+            ->callAction(TestAction::make('importar')->schemaComponent('acciones', schema: 'content'), ['archivo' => UploadedFile::fake()->createWithContent('tareas.json', $json)])
             ->assertNotified('Importación terminada');
 
         expect(Task::where('titulo', 'Viajera')->exists())->toBeTrue();
@@ -265,7 +266,7 @@ describe('página', function (): void {
         Filament::setTenant($active);
 
         Livewire::test(SyncTasks::class)
-            ->callAction('importar', ['archivo' => UploadedFile::fake()->createWithContent('tareas.json', $json)])
+            ->callAction(TestAction::make('importar')->schemaComponent('acciones', schema: 'content'), ['archivo' => UploadedFile::fake()->createWithContent('tareas.json', $json)])
             ->assertNotified('Proyectos que pertenecen a otra organización');
 
         expect(Project::where('organization_id', $active->id)->exists())->toBeFalse();
@@ -273,7 +274,7 @@ describe('página', function (): void {
 
     it('avisa si el archivo no es válido', function (): void {
         Livewire::test(SyncTasks::class)
-            ->callAction('importar', ['archivo' => UploadedFile::fake()->createWithContent('malo.json', 'nada')])
+            ->callAction(TestAction::make('importar')->schemaComponent('acciones', schema: 'content'), ['archivo' => UploadedFile::fake()->createWithContent('malo.json', 'nada')])
             ->assertNotified('No se ha importado el archivo');
     });
 });
