@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Consulta las tareas de la BD del Gestor de tareas (claude-task-manager). Todo es solo lectura salvo «resolver» y «asignar-carpeta».
+# Consulta las tareas de la BD del Gestor de tareas (claude-task-manager). Todo es solo lectura salvo «resolver», «crear» y «asignar-carpeta».
 #
 # Uso:
 #   tareas.sh proyectos               Proyectos (con su carpeta) y número de tareas abiertas
 #   tareas.sh carpeta [nombre]        Tareas abiertas de los proyectos con esa carpeta (por defecto, la del repo actual)
 #   tareas.sh listar [proyecto]       Tareas abiertas (todas, o de un proyecto por nombre exacto o id)
+#   tareas.sh todas <proyecto>        TODAS las tareas de un proyecto (nombre exacto o id), también resueltas e implementadas
+#   tareas.sh buscar "<texto>"        Tareas (de cualquier estado) cuyo título o descripción contiene el texto
 #   tareas.sh ver <id>                Detalle completo de una tarea (descripción y rutas de capturas)
 #   tareas.sh resolver <id> "<solución>" ["<causa>"]    ESCRIBE: estado «resuelta» + causa y solución
+#   tareas.sh crear <proyecto> "<título>" [opciones]    ESCRIBE: crea una tarea (opciones de tasks:create; --dry-run solo simula)
 #   tareas.sh asignar-carpeta <id_proyecto> <carpeta>   ESCRIBE en la BD: solo con permiso del usuario
 #
 # Credenciales: se leen del .env del Gestor de tareas (no se duplican aquí).
@@ -79,6 +82,31 @@ case "${1:-}" in
                t.fecha_inicio;"
     ;;
 
+  todas)
+    [[ -n "${2:-}" ]] || { echo "Uso: tareas.sh todas <proyecto>" >&2; exit 1; }
+    if [[ "$2" =~ ^[0-9]+$ ]]; then filtro="p.id = $2"; else filtro="p.nombre = '$(esc "$2")'"; fi
+    q -t -e "
+      SELECT t.id, t.titulo, t.tipo, t.prioridad, t.estado,
+             $(local_dt t.fecha_limite) AS limite,
+             $(local_dt t.resuelta_en) AS resuelta_en,
+             t.solucion
+      FROM tasks t
+      JOIN projects p ON p.id = t.project_id
+      WHERE t.deleted_at IS NULL AND p.deleted_at IS NULL AND $filtro
+      ORDER BY t.id;"
+    ;;
+
+  buscar)
+    [[ -n "${2:-}" ]] || { echo "Uso: tareas.sh buscar \"<texto>\"" >&2; exit 1; }
+    q -t -e "
+      SELECT t.id, p.nombre AS proyecto, t.estado, t.titulo
+      FROM tasks t
+      JOIN projects p ON p.id = t.project_id
+      WHERE t.deleted_at IS NULL
+        AND (INSTR(t.titulo, '$(esc "$2")') > 0 OR INSTR(COALESCE(t.descripcion, ''), '$(esc "$2")') > 0)
+      ORDER BY t.id;"
+    ;;
+
   ver)
     [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "Uso: tareas.sh ver <id>" >&2; exit 1; }
     q -E -e "
@@ -105,6 +133,13 @@ case "${1:-}" in
     php "$APP_DIR/artisan" tasks:resolve "$2" "$3" --causa="${4:-}" --no-interaction
     ;;
 
+  crear)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh crear <proyecto> \"<título>\" [--tipo= --prioridad= --estado= --limite= --esperando-a= --descripcion= --dry-run]" >&2; exit 1; }
+    # Pasa por Laravel para que TaskObserver aplique sus reglas (fecha de inicio, campos de «esperando»).
+    shift
+    php "$APP_DIR/artisan" tasks:create "$@" --no-interaction
+    ;;
+
   asignar-carpeta)
     [[ "${2:-}" =~ ^[0-9]+$ && -n "${3:-}" ]] || { echo "Uso: tareas.sh asignar-carpeta <id_proyecto> <carpeta>" >&2; exit 1; }
     dir="$(basename "${3%/}")"
@@ -113,7 +148,7 @@ case "${1:-}" in
     ;;
 
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
