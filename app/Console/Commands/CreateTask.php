@@ -17,7 +17,7 @@ use Throwable;
 class CreateTask extends Command
 {
     protected $signature = 'tasks:create
-        {proyecto : Id o nombre del proyecto}
+        {proyecto : Código, id o nombre del proyecto}
         {titulo : Título de la tarea}
         {--tipo=funcionalidad : funcionalidad, correccion, refactorizacion, rendimiento, estilo, pruebas, documentacion o mantenimiento}
         {--prioridad=normal : baja, normal o alta}
@@ -106,18 +106,22 @@ class CreateTask extends Command
             return self::FAILURE;
         }
 
-        $this->info("Tarea #{$task->id} «{$task->titulo}» ({$project->nombre}) creada.");
+        $this->info("Tarea {$task->codigo} «{$task->titulo}» ({$project->nombre}) creada.");
 
         return self::SUCCESS;
     }
 
-    /** Busca por id; si no, por nombre exacto y, en su defecto, por coincidencia parcial única. */
+    /** Busca por código o id; si no, por nombre exacto y, en su defecto, por coincidencia parcial única. */
     private function findProject(string $reference): ?Project
     {
         if ($reference === '') {
             $this->error('Indica el proyecto.');
 
             return null;
+        }
+
+        if ($project = Project::query()->where('codigo', mb_strtoupper($reference))->first()) {
+            return $project;
         }
 
         if (ctype_digit($reference) && $project = Project::query()->find((int) $reference)) {

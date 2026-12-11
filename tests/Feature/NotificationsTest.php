@@ -64,7 +64,7 @@ it('la campanita nombra cada tarea vencida con un enlace a su detalle', function
         ->toDatabase($this->user)['body'];
 
     expect($body)
-        ->toContain("#{$task->id} Renovar &lt;script&gt;alert(1)&lt;/script&gt; dominio (Proyecto A)")
+        ->toContain("{$task->codigo} Renovar &lt;script&gt;alert(1)&lt;/script&gt; dominio (Proyecto A)")
         ->toContain("/organizacion/{$this->org->id}/")
         ->toContain("tableActionRecord={$task->id}")
         ->not->toContain('<script>');

@@ -19,9 +19,11 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Support\Enums\FontFamily;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -29,6 +31,7 @@ use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 
 class TasksTable
 {
@@ -45,11 +48,18 @@ class TasksTable
                     ->searchable()
                     ->sortable()
                     ->hidden(fn ($livewire): bool => filled($livewire->projectId ?? null)),
-                TextColumn::make('id')
-                    ->label('ID')
-                    ->formatStateUsing(fn (int $state): string => "#{$state}")
-                    ->searchable()
-                    ->sortable()
+                TextColumn::make('codigo')
+                    ->label('Código')
+                    ->fontFamily(FontFamily::Mono)
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->whereHas('project', fn (Builder $project) => $project->where('codigo', 'like', '%'.addcslashes(trim($search), '%_\\').'%'))
+                        ->orWhere(fn (Builder $number) => $number->when(
+                            preg_match('/(\d+)$/', trim($search), $matches),
+                            fn (Builder $number) => $number->where('numero', (int) $matches[1]),
+                            fn (Builder $number) => $number->whereRaw('1 = 0'),
+                        )))
+                    ->sortable(['numero'])
+                    ->copyable()
                     ->color('gray'),
                 TextColumn::make('titulo')
                     ->label('Tarea')
@@ -67,7 +77,7 @@ class TasksTable
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->action(
                         Action::make('verImagenes')
-                            ->modalHeading(fn (Task $record): string => "#{$record->id} · {$record->titulo}")
+                            ->modalHeading(fn (Task $record): string => "{$record->codigo} · {$record->titulo}")
                             ->modalContent(fn (Task $record) => view('filament.tasks.imagenes-modal', ['record' => $record]))
                             ->modalWidth('4xl')
                             ->modalSubmitAction(false)
@@ -81,11 +91,15 @@ class TasksTable
                     ->icon(fn (?TaskType $state): ?string => $state?->icon())
                     ->placeholder('Sin tipo')
                     ->sortable(),
-                TextColumn::make('estado')
+                SelectColumn::make('estado')
                     ->label('Estado')
-                    ->badge()
-                    ->formatStateUsing(fn (?TaskStatus $state): ?string => $state?->label())
-                    ->color(fn (?TaskStatus $state): string => $state?->color() ?? 'gray')
+                    // «Esperando» exige indicar a quién; eso solo se puede hacer desde el formulario de edición.
+                    ->options(fn (Task $record): array => Arr::except(
+                        TaskStatus::options(),
+                        blank($record->esperando_a) ? [TaskStatus::Esperando->value] : [],
+                    ))
+                    ->selectablePlaceholder(false)
+                    ->disabled(fn (Task $record): bool => $record->trashed() || ! auth()->user()?->can('update', $record))
                     ->sortable(),
                 TextColumn::make('prioridad')
                     ->label('Prioridad')
@@ -141,7 +155,7 @@ class TasksTable
             ->recordActions([
                 ViewAction::make()
                     ->label('Ver detalles')
-                    ->modalHeading(fn (Task $record): string => "#{$record->id} · {$record->titulo}")
+                    ->modalHeading(fn (Task $record): string => "{$record->codigo} · {$record->titulo}")
                     ->modalWidth(Width::ThreeExtraLarge)
                     ->schema(TaskInfolist::components())
                     ->iconButton(),
@@ -164,7 +178,7 @@ class TasksTable
                     ->requiresConfirmation()
                     ->visible(fn (Task $record): bool => $record->estado === TaskStatus::Resuelta)
                     ->action(fn (Task $record) => $record->update(['estado' => TaskStatus::Implementada])),
-                EditAction::make()->label('Editar')->modalHeading(fn (Task $record): string => "Editar tarea #{$record->id}")->iconButton(),
+                EditAction::make()->label('Editar')->modalHeading(fn (Task $record): string => "Editar tarea {$record->codigo}")->iconButton(),
                 DeleteAction::make()->label('Borrar')->iconButton(),
                 RestoreAction::make()->label('Restaurar')->iconButton(),
                 ForceDeleteAction::make()->label('Eliminar definitivamente')->iconButton(),

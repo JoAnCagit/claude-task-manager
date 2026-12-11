@@ -114,7 +114,7 @@ abstract class TaskNotification extends Notification implements ShouldQueue
     protected function databaseSection(string $title, Collection $tasks): string
     {
         $lines = $tasks->take(self::DATABASE_TASKS_PER_SECTION)
-            ->map(fn (Task $task): string => '• <a href="'.e($this->taskUrl($task)).'" style="text-decoration: underline">'.e("#{$task->getKey()} ".$this->describe($task)).'</a>');
+            ->map(fn (Task $task): string => '• <a href="'.e($this->taskUrl($task)).'" style="text-decoration: underline">'.e("{$task->codigo} ".$this->describe($task)).'</a>');
 
         $remaining = $tasks->count() - $lines->count();
 

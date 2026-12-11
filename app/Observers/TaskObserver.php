@@ -8,6 +8,12 @@ use Illuminate\Validation\ValidationException;
 
 class TaskObserver
 {
+    /** Cada tarea recibe el siguiente número consecutivo de su proyecto (GES-1, GES-2…). */
+    public function creating(Task $task): void
+    {
+        $task->assignNumberIfMissing();
+    }
+
     public function saving(Task $task): void
     {
         // Si no se indica, la tarea empieza hoy (hora local).

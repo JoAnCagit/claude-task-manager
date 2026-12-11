@@ -83,6 +83,7 @@ class AdminPanelProvider extends PanelProvider
                     .dark .fi-sidebar-group-btn { background-color: rgba(255,255,255,.07); }
                     .fi-page-header-main-ctn { padding-top: 1rem; row-gap: 1rem; }
                     .fi-header-subheading { max-width: none; }
+                    .fi-main { padding-inline: 1rem; }
                     .fi-resumen-page .fi-wi { gap: 1.75rem; }
                     .fi-resumen-page .fi-wi-stats-overview .fi-sc-has-gap { gap: 1rem; }
                     .fi-resumen-page .fi-wi-stats-overview-stat { padding: .75rem 1rem; }

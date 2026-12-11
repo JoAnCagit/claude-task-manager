@@ -31,6 +31,13 @@ class ProjectsTable
                 'tasks as implementadas_count' => fn (Builder $query) => $query->where('estado', TaskStatus::Implementada->value),
             ]))
             ->columns([
+                TextColumn::make('codigo')
+                    ->label('Código')
+                    ->fontFamily(FontFamily::Mono)
+                    ->searchable()
+                    ->sortable()
+                    ->copyable()
+                    ->color('gray'),
                 TextColumn::make('nombre')
                     ->label('Proyecto')
                     ->searchable()

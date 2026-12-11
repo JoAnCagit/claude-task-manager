@@ -7,7 +7,10 @@ use App\Models\Project;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class ProjectForm
 {
@@ -19,7 +22,24 @@ class ProjectForm
                 TextInput::make('nombre')
                     ->label('Nombre')
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function (Get $get, Set $set, ?string $state, string $operation): void {
+                        if ($operation === 'create' && blank($get('codigo')) && filled($state)) {
+                            $set('codigo', Project::suggestCode($state, Project::withTrashed()->pluck('codigo')->all()));
+                        }
+                    }),
+                TextInput::make('codigo')
+                    ->label('Código')
+                    ->placeholder('p. ej. GES')
+                    ->helperText('Prefijo de 2 a 6 letras o números que forma el identificador de sus tareas (GES-1, GES-2…). Si lo cambias, cambia el de todas sus tareas.')
+                    ->required()
+                    ->maxLength(6)
+                    ->regex(Project::CODE_PATTERN.'i')
+                    ->validationMessages(['regex' => 'Usa de 2 a 6 letras o números, empezando por una letra.'])
+                    ->unique(ignoreRecord: true)
+                    ->dehydrateStateUsing(fn (?string $state): string => Str::upper(trim((string) $state)))
+                    ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace']),
                 Select::make('estado')
                     ->label('Estado')
                     ->options(ProjectStatus::options())
