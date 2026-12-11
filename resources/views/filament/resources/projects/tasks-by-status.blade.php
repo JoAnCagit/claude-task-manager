@@ -6,7 +6,8 @@
     $formatter = app(LocalDateTimeFormatter::class);
     $tasks = $getRecord()->tasks()
         ->orderByRaw('fecha_limite is null')->orderBy('fecha_limite')->orderBy('id')
-        ->get();
+        ->get()
+        ->each(fn ($task) => $task->setRelation('project', $getRecord()));
     $groups = [];
     foreach (TaskStatus::cases() as $status) {
         $group = $tasks->where('estado', $status)->values();
@@ -35,7 +36,7 @@
             <ul class="pv-list">
                 @foreach ($items as $task)
                     <li class="pv-row" wire:key="pt-{{ $task->id }}">
-                        <a href="{{ TaskResource::getUrl('index', ['tableAction' => 'edit', 'tableActionRecord' => $task->getKey()]) }}"><span class="pv-id">#{{ $task->id }}</span> {{ $task->titulo }}</a>
+                        <a href="{{ TaskResource::getUrl('index', ['tableAction' => 'edit', 'tableActionRecord' => $task->getKey()]) }}"><span class="pv-id">{{ $task->codigo }}</span> {{ $task->titulo }}</a>
                         <span class="pv-sub {{ $task->isOverdue() ? 'pv-over' : '' }}">
                             @if ($task->fecha_limite){{ $task->isOverdue() ? 'Vencida · ' : '' }}{{ $formatter->format($task->fecha_limite) }} · @endif
                             @if ($task->estado === TaskStatus::Esperando)Esperando a {{ $task->esperando_a }} ({{ $task->waitingDays() }} d)@endif

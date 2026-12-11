@@ -16,7 +16,7 @@ Reutiliza el script de la skill `tareas-pendientes` (si no existe, dile al usuar
 ```sh
 S=~/.claude/skills/tareas-pendientes/tareas.sh
 $S proyectos                  # proyectos y nº de tareas abiertas
-$S todas "<proyecto>"         # TODAS las tareas del proyecto, también resueltas e implementadas (nombre exacto o id)
+$S todas "<proyecto>"         # TODAS las tareas del proyecto, también resueltas e implementadas (código, nombre exacto o id)
 $S buscar "<texto>"           # tareas de cualquier estado cuyo título o descripción contiene el texto
 $S crear "<proyecto>" "<título>" [opciones]   # ESCRIBE: crea una tarea
 ```
@@ -28,11 +28,11 @@ Opciones de `crear`: `--tipo=` (funcionalidad, correccion, refactorizacion, rend
 1. **Localizar el Doc.** Pide o deduce la reunión (conector Meetings) y el enlace del Doc de checklist. Léelo siempre en su versión actual con el conector Claude Docs (`read` del proyecto y luego del nodo del Doc); no uses una copia anterior ni la de memoria.
 2. **Deducir el proyecto** del título de la reunión y de `$S proyectos`. Pregunta solo si no coincide con ninguno.
 3. **Comprobar que no se importó ya:** `$S buscar "<id del enlace del Doc>"`. Si aparecen tareas, avisa y pregunta si se importa de nuevo.
-4. **Traer lo existente:** `$S todas "<proyecto>"` (y `$S ver <id>` si hace falta el detalle de una coincidencia).
+4. **Traer lo existente:** `$S todas "<proyecto>"` (y `$S ver <código>` si hace falta el detalle de una coincidencia).
 5. **Armar la propuesta** con el mapeo y la agrupación de abajo, y comparar cada tarea con lo existente (regla de duplicados).
 6. **Mostrar la propuesta** en tres bloques: *se insertan*, *se omiten* (ya existen abiertas) y *parecen ya resueltas*. Para cada tarea: título, tipo, prioridad, estado, fecha límite y `esperando_a` si aplica. Ofrece también el `--dry-run` completo si el usuario lo quiere ver.
 7. **Esperar la confirmación del usuario.** Sin un sí explícito no se escribe nada. El usuario puede quitar, cambiar o añadir tareas en este punto.
-8. **Insertar** con `$S crear` una por una, e informa de los ids creados y de cualquier fallo. Si una falla, sigue con las demás y cuéntalo al final.
+8. **Insertar** con `$S crear` una por una, e informa de los códigos creados y de cualquier fallo. Si una falla, sigue con las demás y cuéntalo al final.
 
 ## Mapeo del Doc a la BD
 
@@ -64,8 +64,8 @@ No hay campo nuevo ni estado «por confirmar»: la revisión del Doc ya es la co
 
 Compara contra **todas** las tareas del proyecto, también resueltas e implementadas (las borradas no salen en `todas`). Compara por significado, no solo por el título.
 
-- Coincide con una tarea **abierta**: omítela y muéstrala como «ya existe #id».
-- Parece **ya resuelta o implementada**: no la crees. Muestra la coincidencia («parece ya resuelto en #123») y deja que el usuario decida entre reabrir (se hace a mano, esta skill no cambia estados), crear otra u omitir.
+- Coincide con una tarea **abierta**: omítela y muéstrala como «ya existe GES-12» (el código de la tarea).
+- Parece **ya resuelta o implementada**: no la crees. Muestra la coincidencia («parece ya resuelto en GES-123») y deja que el usuario decida entre reabrir (se hace a mano, esta skill no cambia estados), crear otra u omitir.
 - Duda razonable: pregunta, no decidas.
 
 ## Reglas

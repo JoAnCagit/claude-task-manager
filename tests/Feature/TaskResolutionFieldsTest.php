@@ -60,3 +60,14 @@ it('sin causa ni solución, el detalle no muestra la sección de resolución', f
         ->assertMountedActionModalSee('Pendiente de revisar.')
         ->assertMountedActionModalDontSee('Resolución');
 });
+
+it('permite cambiar el estado desde la tabla y registra la fecha de resolución', function (): void {
+    $task = ($this->make)();
+
+    Livewire::test(ListTasks::class)
+        ->call('updateTableColumnState', 'estado', (string) $task->getKey(), TaskStatus::Resuelta->value);
+
+    expect($task->fresh())
+        ->estado->toBe(TaskStatus::Resuelta)
+        ->resuelta_en->not->toBeNull();
+});

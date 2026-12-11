@@ -44,6 +44,15 @@ La página «Sincronizar tareas» (`TaskSync`) exporta e importa proyectos, con 
 - Si no existe, se crea. Si existe, se actualiza solo cuando el `updated_at` del archivo es posterior al local. Nunca se borra ni se restaura nada eliminado en la instalación que importa.
 - Al importar se conservan `created_at` y `updated_at` del archivo, y no se ejecuta `TaskObserver`: los campos automáticos vienen ya calculados del origen. `vencida_avisada_en` y `imagenes` no viajan en el archivo.
 
+## Código de proyecto y número de tarea
+
+Cada proyecto tiene un `codigo` obligatorio y único (2 a 6 letras o números en mayúsculas, empezando por letra; p. ej. `GES`). Cada tarea recibe un `numero` consecutivo dentro de su proyecto, único por `(project_id, numero)`. Juntos forman el identificador legible de la tarea: `GES-12`, que es el que se muestra y se usa al pedirle a Claude que la resuelva.
+
+- El número lo reserva `projects.contador_tareas`, que solo sube: aunque se borre una tarea, su número no se reutiliza. Lo asigna `TaskObserver` al crear la tarea.
+- Si no se indica código al crear un proyecto, se propone uno a partir de su nombre (`Gestor de tareas` → `GES`; si está tomado, `GES2`). Cambiar el código de un proyecto cambia el identificador de todas sus tareas.
+- En la sincronización, el `uuid` sigue siendo la clave. Un proyecto nuevo adopta el código del archivo si está libre (si no, se propone otro) y las tareas nuevas reciben el siguiente número local, porque otra instalación pudo dar el mismo número a otra tarea.
+- La migración dio código a los proyectos existentes y numeró sus tareas por orden de creación.
+
 ## Carpeta del código de `projects`
 
 `carpeta` (opcional, con índice) es el nombre de la carpeta del repositorio del proyecto en el equipo, sin la ruta: el formulario se queda solo con el último segmento si se pega una ruta completa. La skill `tareas-pendientes` la usa para saber de qué proyecto son las tareas del repositorio donde se trabaja. Varios proyectos pueden compartir carpeta.

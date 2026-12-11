@@ -11,22 +11,22 @@ use Illuminate\Console\Command;
 class ResolveTask extends Command
 {
     protected $signature = 'tasks:resolve
-        {tarea : Id de la tarea}
+        {tarea : Código de la tarea (p. ej. GES-12) o su id}
         {solucion : Qué se hizo, en pocas palabras}
         {--causa= : Qué provocaba el problema (si la tarea era un problema)}';
 
     public function handle(): int
     {
-        $task = Task::query()->with('project')->find($this->argument('tarea'));
+        $task = Task::findByReference((string) $this->argument('tarea'));
 
         if (! $task) {
-            $this->error("No existe la tarea #{$this->argument('tarea')}.");
+            $this->error("No existe la tarea {$this->argument('tarea')}.");
 
             return self::FAILURE;
         }
 
         if ($task->estado?->isClosed()) {
-            $this->error("La tarea #{$task->id} ya está «{$task->estado->label()}».");
+            $this->error("La tarea {$task->codigo} ya está «{$task->estado->label()}».");
 
             return self::FAILURE;
         }
@@ -47,7 +47,7 @@ class ResolveTask extends Command
         $task->estado = TaskStatus::Resuelta;
         $task->save();
 
-        $this->info("Tarea #{$task->id} «{$task->titulo}» ({$task->project?->nombre}) marcada como resuelta.");
+        $this->info("Tarea {$task->codigo} «{$task->titulo}» ({$task->project?->nombre}) marcada como resuelta.");
 
         return self::SUCCESS;
     }

@@ -22,11 +22,13 @@ erDiagram
     projects {
         bigint id PK
         uuid uuid UK "null, identificador para sincronizar"
+        varchar codigo UK "6, prefijo del identificador de sus tareas (GES)"
         bigint organization_id FK "UK(id, organization_id)"
         varchar nombre
         varchar carpeta "null, index: carpeta del repositorio"
         text descripcion "null"
         varchar estado "activo | en pausa | cerrado"
+        int contador_tareas "default 0, ultimo numero de tarea entregado"
         timestamp created_at
         timestamp updated_at
         timestamp deleted_at "soft delete"
@@ -37,6 +39,7 @@ erDiagram
         uuid uuid UK "null, identificador para sincronizar"
         bigint organization_id FK "tenant"
         bigint project_id FK "FK(project_id, organization_id)"
+        int numero "null, consecutivo dentro del proyecto, UK(project_id, numero)"
         varchar titulo
         varchar tipo "null | funcionalidad | correccion | refactorizacion | ..."
         date fecha_inicio "dia en que se indico hacerla"

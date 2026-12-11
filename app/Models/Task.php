@@ -10,11 +10,13 @@ use App\Models\Concerns\HasSyncUuid;
 use App\Models\Concerns\HasUtcTimestamps;
 use Database\Factories\TaskFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 class Task extends Model
 {
@@ -28,7 +30,7 @@ class Task extends Model
     ];
 
     protected $fillable = [
-        'organization_id', 'project_id', 'titulo', 'tipo', 'fecha_inicio', 'prioridad', 'estado', 'fecha_limite',
+        'organization_id', 'project_id', 'numero', 'titulo', 'tipo', 'fecha_inicio', 'prioridad', 'estado', 'fecha_limite',
         'esperando_a', 'esperando_desde', 'resuelta_en', 'implementada_en', 'vencida_avisada_en', 'descripcion', 'causa', 'solucion', 'imagenes',
     ];
 
@@ -46,6 +48,36 @@ class Task extends Model
             'vencida_avisada_en' => UtcDateTime::class,
             'imagenes' => 'array',
         ];
+    }
+
+    /** Código legible de la tarea, con el prefijo de su proyecto y su número consecutivo (p. ej. GES-12). */
+    protected function codigo(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->numero && $this->project?->codigo
+            ? "{$this->project->codigo}-{$this->numero}"
+            : "#{$this->getKey()}");
+    }
+
+    public function assignNumberIfMissing(): void
+    {
+        if (! $this->numero && $this->project_id) {
+            $this->numero = Project::reserveTaskNumber($this->project_id);
+        }
+    }
+
+    /** Busca por código (GES-12, sin distinguir mayúsculas) o, si es solo un número, por id. */
+    public static function findByReference(string $reference): ?self
+    {
+        $reference = trim($reference);
+
+        if (preg_match('/^([A-Za-z][A-Za-z0-9]*)-(\d+)$/', $reference, $matches)) {
+            return static::query()
+                ->where('numero', (int) $matches[2])
+                ->whereHas('project', fn (Builder $query) => $query->where('codigo', Str::upper($matches[1])))
+                ->first();
+        }
+
+        return ctype_digit($reference) ? static::query()->find((int) $reference) : null;
     }
 
     public function scopeActive(Builder $query): Builder

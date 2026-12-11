@@ -65,6 +65,7 @@ class TaskSync
 
             $payloadProjects[] = [
                 'uuid' => $project->uuid,
+                'codigo' => $project->codigo,
                 'nombre' => $project->nombre,
                 'carpeta' => $project->carpeta,
                 'descripcion' => $project->descripcion,
@@ -73,6 +74,7 @@ class TaskSync
                 'updated_at' => $this->toIso($project->updated_at),
                 'tareas' => $tasks->map(fn (Task $task): array => [
                     'uuid' => $task->uuid,
+                    'codigo' => $task->codigo,
                     'titulo' => $task->titulo,
                     'tipo' => $task->tipo?->value,
                     'fecha_inicio' => $task->fecha_inicio?->format('Y-m-d'),
@@ -240,6 +242,7 @@ class TaskSync
         if (! $project) {
             $project = new Project([...$attributes, 'organization_id' => $organization->id, 'carpeta' => Project::normalizeFolder($data['carpeta'] ?? null)]);
             $project->uuid = $data['uuid'];
+            $project->codigo = $this->availableProjectCode($data['codigo'] ?? null, $data['nombre']);
             $this->saveWithDates($project, $data);
             $result['projects_created']++;
 
@@ -257,6 +260,16 @@ class TaskSync
         }
 
         return $project;
+    }
+
+    /** Adopta el código del archivo si está libre; si no, propone otro (se puede cambiar después). */
+    protected function availableProjectCode(mixed $code, string $nombre): string
+    {
+        $code = is_string($code) ? Str::upper(trim($code)) : '';
+
+        return preg_match(Project::CODE_PATTERN, $code) && ! Project::withTrashed()->where('codigo', $code)->exists()
+            ? $code
+            : Project::suggestCode($nombre, Project::withTrashed()->pluck('codigo')->all());
     }
 
     /** @param  array<string, mixed>  $result */
@@ -300,6 +313,8 @@ class TaskSync
         if (! $task) {
             $task = new Task([...$attributes, 'organization_id' => $organization->id, 'project_id' => $project->id]);
             $task->uuid = $data['uuid'];
+            // El número es local: otra instalación pudo dar el mismo a otra tarea del proyecto.
+            $task->assignNumberIfMissing();
             $this->saveWithDates($task, $data);
             $result['tasks_created']++;
 

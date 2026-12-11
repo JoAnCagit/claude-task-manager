@@ -14,15 +14,19 @@ En la BD solo se escribe en estos dos casos:
 
 Nada más: ni otros estados ni otros campos, salvo que el usuario lo pida expresamente.
 
+## Códigos de tarea
+
+Cada proyecto tiene un código corto (p. ej. `GES`) y sus tareas se numeran en orden: `GES-1`, `GES-2`… Ese código es el identificador que ve y usa el usuario (puede decir «resuelve GES-12»). Las herramientas aceptan el código (sin distinguir mayúsculas) y, por compatibilidad, el id numérico. Cuando hables de una tarea, nómbrala siempre por su código.
+
 ## Herramienta
 
 ```sh
 S=~/.claude/skills/tareas-pendientes/tareas.sh
 $S carpeta              # tareas abiertas de los proyectos cuya carpeta es la del repo actual
 $S proyectos            # proyectos (con su carpeta) y nº de tareas abiertas
-$S listar "<proyecto>"  # tareas abiertas de un proyecto (nombre exacto o id); sin argumento, todas
-$S ver <id>             # detalle: descripción completa y rutas absolutas de las capturas
-$S resolver <id> "<solución>" ["<causa>"]    # estado «resuelta» + causa y solución
+$S listar "<proyecto>"  # tareas abiertas de un proyecto (código, nombre exacto o id); sin argumento, todas
+$S ver <código>         # detalle: descripción completa y rutas absolutas de las capturas
+$S resolver <código> "<solución>" ["<causa>"]    # estado «resuelta» + causa y solución
 $S asignar-carpeta <id_proyecto> <carpeta>   # escribe projects.carpeta (solo con confirmación)
 ```
 
@@ -52,20 +56,20 @@ Clasifica cada tarea antes de repartirla:
 ## Pasos
 
 1. **Identificar el proyecto y listar.** Cada proyecto del Gestor de tareas tiene un campo `carpeta` con el nombre de la carpeta de su repositorio. Ejecuta `$S carpeta` desde el repo actual: lista las tareas abiertas de los proyectos con esa carpeta (puede haber varios proyectos con la misma carpeta; agrupa por proyecto).
-   - Si termina con `SIN_PROYECTO` (código 3), ningún proyecto tiene esa carpeta. Ejecuta `$S proyectos`, propón el que mejor encaje (los nombres no suelen coincidir con las carpetas) y pregunta al usuario. Cuando lo confirme, ejecuta `$S asignar-carpeta <id> <carpeta>` para no volver a preguntar, y lista con `$S carpeta`. También puede rellenarlo él mismo en el Gestor de tareas (Proyectos → Editar → «Carpeta del código»).
+   - Si termina con `SIN_PROYECTO` (código 3), ningún proyecto tiene esa carpeta. Ejecuta `$S proyectos`, propón el que mejor encaje (los nombres no suelen coincidir con las carpetas) y pregunta al usuario. Cuando lo confirme, ejecuta `$S asignar-carpeta <código_proyecto> <carpeta>` para no volver a preguntar, y lista con `$S carpeta`. También puede rellenarlo él mismo en el Gestor de tareas (Proyectos → Editar → «Carpeta del código»).
    - Si el usuario nombra un proyecto ("las de Tienda online"), usa `$S listar "Tienda online"`.
    - Si pide "todas", usa `$S listar` sin argumento y agrupa por proyecto (avisa de que solo puedes investigar el código del proyecto actual).
 
 2. Si no hay tareas abiertas, dilo y termina.
 
-3. **Leer el detalle** de cada tarea con `$S ver <id>`. La `descripcion` suele traer el contexto real. Si hay capturas, ábrelas con Read (son imágenes de la app con el problema o lo que se quiere).
+3. **Leer el detalle** de cada tarea con `$S ver <código>`. La `descripcion` suele traer el contexto real. Si hay capturas, ábrelas con Read (son imágenes de la app con el problema o lo que se quiere).
 
 4. **Investigar el código** del repo actual para cada tarea: dónde está lo afectado, causa probable si es una corrección, qué hay que tocar. Reparte la investigación según la complejidad de cada tarea (ver «Reparto del trabajo entre modelos»).
 
 5. **Entregar el plan** al usuario, en español:
    - Resumen corto: cuántas tareas, cuáles vencidas o de prioridad alta.
    - Orden recomendado (vencidas → prioridad alta → fecha límite → antigüedad; tareas `esperando` al final, indicando a qué/quién esperan, porque normalmente no se pueden resolver aún).
-   - Por cada tarea: `#id título` (tipo, prioridad, días abierta, límite), qué pide en una frase, archivos implicados como enlaces, pasos concretos, cómo comprobarlo, y dudas abiertas si la tarea es ambigua.
+   - Por cada tarea: `CÓDIGO título` (tipo, prioridad, días abierta, límite), qué pide en una frase, archivos implicados como enlaces, pasos concretos, cómo comprobarlo, y dudas abiertas si la tarea es ambigua.
    - El `tipo` corresponde a commits convencionales (funcionalidad=feat, correccion=fix, refactorizacion=refactor, rendimiento=perf, estilo=style, pruebas=test, documentacion=docs, mantenimiento=chore): úsalo para sugerir el mensaje de commit.
 
 6. **No empieces a implementar** hasta que el usuario apruebe el plan (o elija qué tarea atacar primero). Trabaja **una tarea cada vez**.
@@ -85,7 +89,7 @@ Clasifica cada tarea antes de repartirla:
 9. **Marca la tarea como resuelta** justo después del commit:
 
    ```sh
-   $S resolver <id> "<solución>" "<causa>"
+   $S resolver <código> "<solución>" "<causa>"
    ```
 
    Cada una se guarda en su propio campo de la tarea (`causa` y `solucion`), que el Gestor de tareas muestra en la sección «Resolución». La `descripcion` no se toca.
@@ -97,7 +101,7 @@ Clasifica cada tarea antes de repartirla:
    - El comando también pone la fecha de resolución.
    - «Resuelta» significa hecha pero aún no en producción. No la pases a «Implementada»: eso lo decide el usuario al desplegar.
 
-10. **Siguiente tarea.** Informa en una línea (`#id resuelta, commit <hash>`) y **continúa directamente** con la siguiente tarea del plan, volviendo al paso 7: la aprobación del usuario vale también para seguir. Si no quedan más, termina con un resumen de las tareas resueltas y sus commits.
+10. **Siguiente tarea.** Informa en una línea (`CÓDIGO resuelta, commit <hash>`) y **continúa directamente** con la siguiente tarea del plan, volviendo al paso 7: la aprobación del usuario vale también para seguir. Si no quedan más, termina con un resumen de las tareas resueltas y sus commits.
 
 ## Si algo falla
 
