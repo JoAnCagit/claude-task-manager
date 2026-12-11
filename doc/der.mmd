@@ -10,6 +10,7 @@ erDiagram
 
     organizations {
         bigint id PK
+        uuid uuid UK "null, identificador para sincronizar"
         varchar nombre
         varchar color "7, default #6366F1"
         boolean activa "default true"
@@ -20,6 +21,7 @@ erDiagram
 
     projects {
         bigint id PK
+        uuid uuid UK "null, identificador para sincronizar"
         bigint organization_id FK "UK(id, organization_id)"
         varchar nombre
         varchar carpeta "null, index: carpeta del repositorio"
@@ -32,6 +34,7 @@ erDiagram
 
     tasks {
         bigint id PK
+        uuid uuid UK "null, identificador para sincronizar"
         bigint organization_id FK "tenant"
         bigint project_id FK "FK(project_id, organization_id)"
         varchar titulo

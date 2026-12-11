@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasSyncUuid;
 use App\Models\Concerns\HasUtcTimestamps;
 use Database\Factories\OrganizationFactory;
 use Filament\Models\Contracts\HasName;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Organization extends Model implements HasName
 {
     /** @use HasFactory<OrganizationFactory> */
-    use HasFactory, HasUtcTimestamps, SoftDeletes;
+    use HasFactory, HasSyncUuid, HasUtcTimestamps, SoftDeletes;
 
     protected $attributes = ['activa' => true];
 

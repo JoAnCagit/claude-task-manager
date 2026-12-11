@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ProjectStatus;
+use App\Models\Concerns\HasSyncUuid;
 use App\Models\Concerns\HasUtcTimestamps;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
-    use HasFactory, HasUtcTimestamps, SoftDeletes;
+    use HasFactory, HasSyncUuid, HasUtcTimestamps, SoftDeletes;
 
     protected $fillable = ['organization_id', 'nombre', 'carpeta', 'descripcion', 'estado'];
 

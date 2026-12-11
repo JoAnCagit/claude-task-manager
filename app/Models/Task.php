@@ -6,6 +6,7 @@ use App\Casts\UtcDateTime;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
+use App\Models\Concerns\HasSyncUuid;
 use App\Models\Concerns\HasUtcTimestamps;
 use Database\Factories\TaskFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,7 @@ use Illuminate\Support\Carbon;
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
-    use HasFactory, HasUtcTimestamps, SoftDeletes;
+    use HasFactory, HasSyncUuid, HasUtcTimestamps, SoftDeletes;
 
     protected $attributes = [
         'tipo' => 'funcionalidad',
