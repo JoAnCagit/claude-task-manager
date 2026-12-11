@@ -33,6 +33,17 @@ La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esq
 | `tasks.prioridad` | `baja`, `normal`, `alta` | `normal` |
 | `tasks.estado` | `pendiente`, `en curso`, `esperando`, `resuelta` (hecha, sin aplicar en producción), `implementada` (ya en producción) | `pendiente` |
 
+## Identificador de sincronización (`uuid`)
+
+`organizations`, `projects` y `tasks` tienen una columna `uuid` única, que identifica el registro entre instalaciones (los `id` autoincrementales no coinciden entre equipos). Se genera al crear el registro; la migración rellena los existentes y la exportación completa los que falten (p. ej. los creados por el seeder, que no dispara eventos). La clave primaria sigue siendo `id`.
+
+La página «Sincronizar tareas» (`TaskSync`) exporta e importa proyectos, con sus tareas, de la organización activa en un archivo JSON:
+
+- Se exporta por proyectos (los que se elijan) y, opcionalmente, solo lo modificado desde una fecha. Se importa siempre en la organización activa.
+- Un proyecto se busca primero en la organización activa, por `uuid` y si no por nombre (sin distinguir mayúsculas), y en ese caso adopta el `uuid` del archivo. Si solo existe en otra organización activa, no se importa y se avisa de en cuál está. Si no existe en ninguna, se crea en la activa. Las tareas se reconocen solo por `uuid`.
+- Si no existe, se crea. Si existe, se actualiza solo cuando el `updated_at` del archivo es posterior al local. Nunca se borra ni se restaura nada eliminado en la instalación que importa.
+- Al importar se conservan `created_at` y `updated_at` del archivo, y no se ejecuta `TaskObserver`: los campos automáticos vienen ya calculados del origen. `vencida_avisada_en` y `imagenes` no viajan en el archivo.
+
 ## Carpeta del código de `projects`
 
 `carpeta` (opcional, con índice) es el nombre de la carpeta del repositorio del proyecto en el equipo, sin la ruta: el formulario se queda solo con el último segmento si se pega una ruta completa. La skill `tareas-pendientes` la usa para saber de qué proyecto son las tareas del repositorio donde se trabaja. Varios proyectos pueden compartir carpeta.
