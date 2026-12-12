@@ -30,6 +30,11 @@ class TaskSync
 
     public const VERSION = 1;
 
+    /** Límite de los campos `string` de la base de datos (255) y de los de texto largo, para no aceptar contenido desmedido. */
+    public const MAX_STRING = 255;
+
+    public const MAX_TEXT = 20000;
+
     /**
      * Exporta proyectos de una organización, con sus tareas.
      *
@@ -190,10 +195,16 @@ class TaskSync
      */
     protected function syncProject(Organization $organization, array $data, array &$result): ?Project
     {
-        $status = ProjectStatus::tryFrom((string) ($data['estado'] ?? ''));
+        $status = ProjectStatus::tryFrom($this->stringOrEmpty($data['estado'] ?? null));
 
-        if (! $this->isUuid($data['uuid'] ?? null) || blank($data['nombre'] ?? null) || ! $status) {
-            $result['skipped'][] = 'Un proyecto del archivo tiene datos no válidos: '.($data['nombre'] ?? 'sin nombre').'.';
+        if (
+            ! $this->isUuid($data['uuid'] ?? null)
+            || ! $status
+            || ! $this->isText($data['nombre'] ?? null, self::MAX_STRING, required: true)
+            || ! $this->isText($data['descripcion'] ?? null, self::MAX_TEXT)
+            || ! $this->isText($data['carpeta'] ?? null, self::MAX_STRING)
+        ) {
+            $result['skipped'][] = 'Un proyecto del archivo tiene datos no válidos: '.$this->labelOf($data['nombre'] ?? null, 'sin nombre').'.';
 
             return null;
         }
@@ -287,7 +298,7 @@ class TaskSync
      */
     protected function syncTask(Organization $organization, Project $project, array $data, array &$result): void
     {
-        $label = '«'.($data['titulo'] ?? 'sin título').'»';
+        $label = '«'.$this->labelOf($data['titulo'] ?? null, 'sin título').'»';
         $attributes = $this->taskAttributes($data);
 
         if (! $this->isUuid($data['uuid'] ?? null) || ! $attributes) {
@@ -344,11 +355,21 @@ class TaskSync
      */
     protected function taskAttributes(array $data): ?array
     {
-        $status = TaskStatus::tryFrom((string) ($data['estado'] ?? ''));
-        $priority = TaskPriority::tryFrom((string) ($data['prioridad'] ?? ''));
-        $type = filled($data['tipo'] ?? null) ? TaskType::tryFrom((string) $data['tipo']) : null;
+        $status = TaskStatus::tryFrom($this->stringOrEmpty($data['estado'] ?? null));
+        $priority = TaskPriority::tryFrom($this->stringOrEmpty($data['prioridad'] ?? null));
+        $type = filled($data['tipo'] ?? null) ? TaskType::tryFrom($this->stringOrEmpty($data['tipo'])) : null;
 
-        if (blank($data['titulo'] ?? null) || ! $status || ! $priority || (filled($data['tipo'] ?? null) && ! $type)) {
+        if (! $status || ! $priority || (filled($data['tipo'] ?? null) && ! $type)) {
+            return null;
+        }
+
+        if (
+            ! $this->isText($data['titulo'] ?? null, self::MAX_STRING, required: true)
+            || ! $this->isText($data['esperando_a'] ?? null, self::MAX_STRING)
+            || ! $this->isText($data['descripcion'] ?? null, self::MAX_TEXT)
+            || ! $this->isText($data['causa'] ?? null, self::MAX_TEXT)
+            || ! $this->isText($data['solucion'] ?? null, self::MAX_TEXT)
+        ) {
             return null;
         }
 
@@ -382,15 +403,15 @@ class TaskSync
     protected function saveWithDates(Model $model, array $data): void
     {
         $model->timestamps = false;
-        $model->created_at ??= $this->parseDate($data['created_at'] ?? null) ?? now();
-        $model->updated_at = $this->parseDate($data['updated_at'] ?? null) ?? now();
+        $model->created_at ??= $this->parseTimestamp($data['created_at'] ?? null) ?? now();
+        $model->updated_at = $this->parseTimestamp($data['updated_at'] ?? null) ?? now();
         $model->saveQuietly();
     }
 
     /** @param  array<string, mixed>  $data */
     protected function isNewer(array $data, Model $local): bool
     {
-        $incoming = $this->parseDate($data['updated_at'] ?? null);
+        $incoming = $this->parseTimestamp($data['updated_at'] ?? null);
 
         return $incoming !== null && ($local->updated_at === null || $incoming->greaterThan($local->updated_at));
     }
@@ -429,6 +450,38 @@ class TaskSync
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * Fecha de creación o modificación del archivo. Nunca en el futuro: una fecha futura (por error o a propósito)
+     * ganaría siempre la comparación de `isNewer()` y haría que se ignoraran los cambios posteriores del resto del equipo.
+     */
+    protected function parseTimestamp(mixed $value): ?Carbon
+    {
+        $date = $this->parseDate($value);
+
+        return $date?->greaterThan(now()) ? now() : $date;
+    }
+
+    /** Texto (o null) que cabe en el campo: evita errores de tipo con valores que no son cadenas y contenido desmedido. */
+    protected function isText(mixed $value, int $max, bool $required = false): bool
+    {
+        if ($value === null) {
+            return ! $required;
+        }
+
+        return is_string($value) && ! ($required && trim($value) === '') && mb_strlen($value) <= $max;
+    }
+
+    protected function stringOrEmpty(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+
+    /** Nombre o título para los avisos, cortado y sin fallar si el archivo trae algo que no es texto. */
+    protected function labelOf(mixed $value, string $fallback): string
+    {
+        return is_string($value) && trim($value) !== '' ? Str::limit($value, 60) : $fallback;
     }
 
     protected function isUuid(mixed $value): bool

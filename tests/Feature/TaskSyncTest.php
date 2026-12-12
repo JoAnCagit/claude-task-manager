@@ -73,14 +73,16 @@ it('importa en la organización indicada aunque el archivo viniera de otra', fun
 });
 
 it('actualiza una tarea existente solo si la del archivo es más reciente', function (): void {
+    $this->travelTo(now()->subHours(3));
     $task = ($this->task)(['titulo' => 'Pendiente de revisar']);
+    $this->travelBack();
     $payload = app(TaskSync::class)->export($this->org);
 
-    // Otro miembro la resuelve más tarde.
+    // Otro miembro la resuelve más tarde (pero ya pasó: las fechas futuras se recortan).
     $payload['proyectos'][0]['tareas'][0]['estado'] = 'resuelta';
     $payload['proyectos'][0]['tareas'][0]['solucion'] = 'Hecho';
-    $payload['proyectos'][0]['tareas'][0]['resuelta_en'] = ($this->later)();
-    $payload['proyectos'][0]['tareas'][0]['updated_at'] = ($this->later)();
+    $payload['proyectos'][0]['tareas'][0]['resuelta_en'] = ($this->later)(-1);
+    $payload['proyectos'][0]['tareas'][0]['updated_at'] = ($this->later)(-1);
 
     $result = app(TaskSync::class)->import($this->org, $payload);
 
@@ -221,6 +223,45 @@ it('omite las tareas no válidas sin perder las demás', function (): void {
     $result = app(TaskSync::class)->import($this->org, $payload);
 
     expect($result['tasks_created'])->toBe(1)->and($result['skipped'])->toHaveCount(1);
+});
+
+it('omite lo que trae campos con tipo o longitud no válidos, sin fallar ni perder lo demás', function (array $taskChanges, array $projectChanges): void {
+    ($this->task)(['titulo' => 'Buena']);
+    ($this->task)(['titulo' => 'Mala']);
+    $payload = app(TaskSync::class)->export($this->org);
+    $payload['proyectos'][0] = [...$payload['proyectos'][0], ...$projectChanges];
+    $payload['proyectos'][0]['tareas'][1] = [...$payload['proyectos'][0]['tareas'][1], ...$taskChanges];
+    ($this->wipe)();
+
+    $result = app(TaskSync::class)->import($this->org, $payload);
+
+    expect($result['skipped'])->not->toBeEmpty()
+        ->and(Task::where('titulo', 'Mala')->exists())->toBeFalse()
+        ->and(Task::count())->toBe($projectChanges === [] ? 1 : 0);
+})->with([
+    'título que no es texto' => [['titulo' => ['x']], []],
+    'título demasiado largo' => [['titulo' => str_repeat('a', 256)], []],
+    'descripción demasiado larga' => [['descripcion' => str_repeat('a', 20001)], []],
+    'causa que no es texto' => [['causa' => ['x']], []],
+    'estado que no es texto' => [['estado' => ['x']], []],
+    'nombre de proyecto que no es texto' => [[], ['nombre' => ['x']]],
+    'carpeta que no es texto' => [[], ['carpeta' => ['x']]],
+]);
+
+it('recorta a ahora las fechas de modificación futuras, para que no ganen siempre', function (): void {
+    $this->travelTo(now()->subHour());
+    $task = ($this->task)(['titulo' => 'Local']);
+    $this->travelBack();
+    $payload = app(TaskSync::class)->export($this->org);
+    $payload['proyectos'][0]['tareas'][0]['titulo'] = 'Del archivo';
+    $payload['proyectos'][0]['tareas'][0]['updated_at'] = now()->addYears(5)->utc()->format('Y-m-d\TH:i:s\Z');
+    $payload['proyectos'][0]['updated_at'] = now()->addYears(5)->utc()->format('Y-m-d\TH:i:s\Z');
+
+    app(TaskSync::class)->import($this->org, $payload);
+
+    expect($task->fresh())->titulo->toBe('Del archivo')
+        ->and($task->fresh()->updated_at->isFuture())->toBeFalse()
+        ->and(Project::first()->updated_at->isFuture())->toBeFalse();
 });
 
 it('rechaza archivos que no son una exportación', function (string $content): void {
