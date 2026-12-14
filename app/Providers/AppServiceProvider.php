@@ -13,6 +13,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentTimezone;
+use Filament\Support\View\Components\ModalComponent;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $this->configureFormModals();
+        ModalComponent::closedByClickingAway(false);
 
         Project::observe(ProjectObserver::class);
         Task::observe(TaskObserver::class);
