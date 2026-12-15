@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Task extends Model
@@ -65,19 +66,67 @@ class Task extends Model
         }
     }
 
-    /** Busca por código (GES-12, sin distinguir mayúsculas) o, si es solo un número, por id. */
-    public static function findByReference(string $reference): ?self
+    /**
+     * Busca por código (GES-12, sin distinguir mayúsculas) o, si es solo un número, por id.
+     *
+     * @param  Builder<Task>|null  $query  Tareas entre las que se busca (por defecto, todas).
+     */
+    public static function findByReference(string $reference, ?Builder $query = null): ?self
     {
+        $query ??= static::query();
         $reference = trim($reference);
 
         if (preg_match('/^([A-Za-z][A-Za-z0-9]*)-(\d+)$/', $reference, $matches)) {
-            return static::query()
+            return $query
                 ->where('numero', (int) $matches[2])
                 ->whereHas('project', fn (Builder $query) => $query->where('codigo', Str::upper($matches[1])))
                 ->first();
         }
 
-        return ctype_digit($reference) ? static::query()->find((int) $reference) : null;
+        return ctype_digit($reference) ? $query->find((int) $reference) : null;
+    }
+
+    /**
+     * Marca la tarea como resuelta y guarda la causa y la solución; la descripción no se toca.
+     * Bloquea la fila para que, si dos personas la resuelven a la vez, solo cuente la primera.
+     *
+     * @return bool False si ya estaba cerrada (no se cambia nada).
+     */
+    public function resolve(string $solucion, ?string $causa = null): bool
+    {
+        return DB::transaction(function () use ($solucion, $causa): bool {
+            static::query()->whereKey($this->getKey())->lockForUpdate()->first();
+            $this->refresh();
+
+            if ($this->estado?->isClosed()) {
+                return false;
+            }
+
+            $this->causa = blank($causa) ? null : trim($causa);
+            $this->solucion = trim($solucion);
+            // `resuelta_en` y los campos de «esperando» los ajusta TaskObserver.
+            $this->estado = TaskStatus::Resuelta;
+
+            return $this->save();
+        });
+    }
+
+    /** Tareas a las que llega un usuario: las de proyectos sin borrar de organizaciones activas, como en el panel. */
+    public function scopeAccessible(Builder $query): Builder
+    {
+        return $query->whereHas('project', fn (Builder $project) => $project->whereNull('projects.deleted_at')->accessible());
+    }
+
+    /** Vencidas, prioridad alta, fecha límite más próxima y más antiguas primero. */
+    public function scopeOrderByUrgency(Builder $query): Builder
+    {
+        return $query
+            ->orderByRaw('CASE WHEN fecha_limite < ? THEN 0 ELSE 1 END', [UtcDateTime::toStorage(now())])
+            ->orderByRaw('CASE prioridad WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END', [TaskPriority::Alta->value, TaskPriority::Normal->value])
+            ->orderByRaw('CASE WHEN fecha_limite IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('fecha_limite')
+            ->orderBy('fecha_inicio')
+            ->orderBy('id');
     }
 
     public function scopeActive(Builder $query): Builder

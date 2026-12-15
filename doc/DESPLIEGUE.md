@@ -47,6 +47,7 @@ Edita `.env` (nunca lo subas al repositorio) con al menos:
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://TU-DOMINIO.com
+APP_TIMEZONE=America/Havana   # la de tu equipo: en ella se muestran las fechas
 LOG_LEVEL=warning
 
 DB_CONNECTION=mysql
@@ -65,6 +66,7 @@ En producción la aplicación fuerza HTTPS en todos sus enlaces. Después prepar
 ```bash
 sudo -u www-data php artisan migrate --force
 sudo -u www-data php artisan db:seed --force   # solo la primera vez: crea el administrador y las organizaciones
+sudo -u www-data php artisan storage:link      # capturas de las tareas
 sudo -u www-data php artisan filament:upgrade
 sudo -u www-data php artisan optimize
 sudo -u www-data php artisan filament:optimize
@@ -239,11 +241,53 @@ php artisan up
 
 Pone la app en mantenimiento, actualiza el código, hace una copia de seguridad, migra, optimiza, reinicia cola y programador, y vuelve a ponerla en línea.
 
-## 8. Lista de comprobación de seguridad
+Si la actualización cambia las skills de Claude Code (`resources/claude/`), cada persona repite en su equipo el comando de instalación (ver el paso siguiente). No le volverá a pedir el token.
+
+## 8. Conectar el Claude Code de cada persona
+
+El Claude Code de cada miembro del equipo lee y escribe las tareas a través de la API de la aplicación, por HTTPS y con un token personal. **La base de datos no se expone**: MySQL sigue escuchando solo en el servidor.
+
+1. **Crea un usuario por persona** en el panel: *Configuración → Usuarios*. Entrará con una contraseña provisional y tendrá que cambiarla; hasta entonces la API tampoco le deja trabajar.
+2. **Cada persona crea su acceso** en *Configuración → Claude Code* (uno por cada equipo que use) y copia el token, que solo se muestra una vez.
+3. **Instala las skills** en su equipo con el comando que aparece en esa misma página, y pega el token cuando lo pida:
+
+   ```bash
+   curl -fsSL https://TU-DOMINIO.com/claude/instalar | bash
+   ```
+
+   Solo hacen falta `bash` y `curl` (en Windows, Git Bash trae los dos). No hay que clonar esta aplicación ni instalar PHP o MySQL.
+4. **Asocia cada proyecto a su repositorio** con «Carpeta del código» (*Proyectos → Editar*). Todo el equipo tiene que llamar igual a la carpeta del repositorio.
+
+Después, dentro del repositorio de un proyecto: `/tareas-pendientes`.
+
+- El token se guarda en `~/.config/claude-task-manager/`, legible solo por su dueño. En la base de datos solo queda su hash.
+- Para instalar sin preguntas (p. ej. en una máquina remota), pasa el token en la variable `TASK_MANAGER_TOKEN`.
+- Si se pierde un equipo, revoca su acceso en la misma página. Eliminar un usuario o restablecer su contraseña revoca todos los suyos.
+- Si dos personas resuelven la misma tarea, cuenta la primera: a la segunda se le avisa y no se pisa lo que escribió la otra.
+- Todos los usuarios ven todas las organizaciones activas, igual que en el panel: no hay roles.
+
+### Pasar al servidor lo que ya tienes en tu equipo
+
+1. En tu equipo, actualiza la aplicación a la misma versión que el servidor, ejecuta `php artisan migrate` y haz una copia con `php artisan backup:run`.
+2. En el panel del servidor, *Configuración → Base de datos → Subir copia*, y restáurala. **Reemplaza todos los datos del servidor, también los usuarios**: hazlo antes de dar de alta al equipo, y entra después con tu usuario de siempre.
+3. Las capturas no van en la copia. Cópialas aparte y deja como dueño a `www-data`:
+
+   ```bash
+   rsync -az storage/app/public/tareas/ usuario@servidor:/tmp/tareas/
+   # En el servidor:
+   sudo mkdir -p /var/www/claude-task-manager/storage/app/public/tareas
+   sudo cp -r /tmp/tareas/. /var/www/claude-task-manager/storage/app/public/tareas/
+   sudo chown -R www-data:www-data /var/www/claude-task-manager/storage/app/public/tareas
+   ```
+4. Conecta tu propio Claude Code con el servidor (pasos 2 y 3 de arriba): sustituye a la instalación local de las skills. Para volver a la local, ejecuta `php artisan tasks:install-skill`.
+
+## 9. Lista de comprobación de seguridad
 
 - `APP_DEBUG=false` y `APP_ENV=production`.
 - HTTPS activo y `SESSION_SECURE_COOKIE=true`.
 - Contraseña provisional del administrador cambiada nada más desplegar, por una larga y única; `.env` con permisos `600` y fuera del repositorio.
 - Firewall solo con los puertos 22, 80 y 443 (`sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable`).
-- MySQL escuchando solo en `127.0.0.1`.
+- MySQL escuchando solo en `127.0.0.1`: el equipo entra por la API, nunca directamente a la base de datos.
+- Un usuario y un acceso de Claude Code por persona; nada de tokens compartidos. Revoca los que no se usen (la página muestra el último uso).
+- Las capturas de las tareas se sirven desde `/storage` sin iniciar sesión, con nombres aleatorios: quien tenga el enlace puede verlas. No subas capturas con contraseñas o datos sensibles.
 - Copias fuera del servidor y restauración probada.

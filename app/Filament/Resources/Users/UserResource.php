@@ -84,7 +84,7 @@ class UserResource extends Resource
                     ->iconButton()
                     ->hidden(fn (User $record): bool => $record->is(Filament::auth()->user()))
                     ->modalHeading(fn (User $record): string => "Restablecer la contraseña de {$record->name}")
-                    ->modalDescription('Tendrá que cambiarla la próxima vez que entre. Si tiene una sesión abierta, se cerrará.')
+                    ->modalDescription('Tendrá que cambiarla la próxima vez que entre. Si tiene una sesión abierta, se cerrará, y sus accesos de Claude Code se revocarán.')
                     ->modalSubmitActionLabel('Restablecer')
                     ->schema([static::provisionalPasswordField()])
                     ->action(function (User $record, array $data): void {
@@ -92,6 +92,7 @@ class UserResource extends Resource
                             'password' => $data['password'],
                             'must_change_password' => true,
                         ])->save();
+                        $record->apiTokens()->delete();
 
                         Notification::make()->title('Contraseña restablecida')->success()->send();
                     }),

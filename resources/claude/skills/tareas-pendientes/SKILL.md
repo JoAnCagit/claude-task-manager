@@ -5,7 +5,7 @@ description: Consulta la BD del Gestor de tareas (claude-task-manager, donde el 
 
 # Tareas pendientes desde el Gestor de tareas
 
-El Gestor de tareas (`{{APP_DIR}}`, Laravel + MySQL) es donde el usuario apunta las tareas de todos sus proyectos. Esta skill las lee, prepara el plan para resolverlas **en el proyecto donde estás trabajando ahora** y, tarea a tarea y con la aprobación del usuario, las implementa, hace su commit y las marca como resueltas.
+El Gestor de tareas (`{{GESTOR}}`) es donde el usuario, o su equipo, apunta las tareas de todos sus proyectos. Esta skill las lee, prepara el plan para resolverlas **en el proyecto donde estás trabajando ahora** y, tarea a tarea y con la aprobación del usuario, las implementa, hace su commit y las marca como resueltas.
 
 En la BD solo se escribe en estos dos casos:
 
@@ -29,6 +29,8 @@ $S ver <código>         # detalle: descripción completa y rutas absolutas de l
 $S resolver <código> "<solución>" ["<causa>"]    # estado «resuelta» + causa y solución
 $S asignar-carpeta <id_proyecto> <carpeta>   # escribe projects.carpeta (solo con confirmación)
 ```
+
+El script funciona igual con el Gestor de tareas en este equipo (modo local: lee su MySQL y escribe tablas) que en un servidor compartido por el equipo (modo remoto: usa su API con el acceso personal del usuario y escribe JSON). Los comandos y los códigos de salida son los mismos; el modo queda fijado al instalar la skill.
 
 "Abiertas" = estado `pendiente`, `en curso` o `esperando` (las `resuelta`/`implementada` ya están cerradas).
 
@@ -99,12 +101,21 @@ Clasifica cada tarea antes de repartirla:
    - Si la tarea no era un problema (una funcionalidad nueva, documentación…) y no hay causa que explicar, omite el tercer argumento: solo se guarda la solución.
    - Nunca menciones los tests (ni que se añadieron ni que pasan): al usuario no le interesan ahí.
    - El comando también pone la fecha de resolución.
+   - Si responde que la tarea **ya está resuelta**, otra persona del equipo se adelantó: no insistas. Lee su solución con `$S ver <código>` y cuéntaselo al usuario.
    - «Resuelta» significa hecha pero aún no en producción. No la pases a «Implementada»: eso lo decide el usuario al desplegar.
 
 10. **Siguiente tarea.** Informa en una línea (`CÓDIGO resuelta, commit <hash>`) y **continúa directamente** con la siguiente tarea del plan, volviendo al paso 7: la aprobación del usuario vale también para seguir. Si no quedan más, termina con un resumen de las tareas resueltas y sus commits.
 
 ## Si algo falla
 
+Con el Gestor de tareas en un servidor (modo remoto):
+
+- «El servidor no reconoce tu acceso» o «Falta tu acceso»: el usuario tiene que crear un acceso en el panel (Configuración → Claude Code) y repetir allí la instalación. No le pidas que pegue el token en la conversación.
+- «Tienes una contraseña provisional»: tiene que entrar en el panel y cambiarla.
+- «No puedo conectar»: el servidor está caído o no hay red; díselo al usuario.
+
+Con el Gestor de tareas en este equipo (modo local):
+
 - `mysql: command not found`: falta el cliente de MySQL en este equipo; díselo al usuario.
 - `mysql` no conecta: el servidor MySQL local puede estar parado o el `.env` del Gestor de tareas tiene otras credenciales; díselo al usuario.
-- Columna desconocida: el esquema del Gestor de tareas cambió. El original de esta skill está en el repositorio claude-task-manager (`resources/claude/skills/tareas-pendientes/`): ajústalo allí, revisando `database/migrations`, y reinstala con `php artisan tasks:install-skill`. No edites solo la copia instalada, porque se sobrescribe al reinstalar.
+- Columna desconocida: el esquema del Gestor de tareas cambió. El original de esta skill está en el repositorio claude-task-manager (`resources/claude/skills/tareas-pendientes/`): ajústalo allí, revisando `database/migrations`, y reinstala con `php artisan tasks:install-skill` (en un servidor, repitiendo la instalación desde el panel). No edites solo la copia instalada, porque se sobrescribe al reinstalar.

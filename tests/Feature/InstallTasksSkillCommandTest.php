@@ -1,6 +1,6 @@
 <?php
 
-use App\Console\Commands\InstallTasksSkill;
+use App\Services\ClaudeSkills;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
@@ -22,7 +22,7 @@ it('instala la skill con la ruta de esta aplicación y el script ejecutable', fu
 
     expect($skill)->toContain('name: tareas-pendientes')->toContain(base_path())
         ->and($script)->toContain(base_path())
-        ->and($skill.$script)->not->toContain(InstallTasksSkill::APP_DIR_PLACEHOLDER)
+        ->and($skill.$script)->not->toContain(...ClaudeSkills::PLACEHOLDERS)
         ->and(is_executable("{$this->target}/tareas.sh"))->toBeTrue();
 });
 
@@ -32,7 +32,7 @@ it('instala también la skill de importación junto a la de tareas, con la ruta 
     $skill = File::get("{$this->root}/importar-tareas-reunion/SKILL.md");
 
     expect($skill)->toContain('name: importar-tareas-reunion')->toContain(base_path())
-        ->not->toContain(InstallTasksSkill::APP_DIR_PLACEHOLDER);
+        ->not->toContain(...ClaudeSkills::PLACEHOLDERS);
 });
 
 it('al reinstalar sobrescribe la copia instalada', function (): void {

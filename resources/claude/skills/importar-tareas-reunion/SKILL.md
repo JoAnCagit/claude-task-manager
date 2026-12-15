@@ -5,13 +5,13 @@ description: Importa a la BD del Gestor de tareas (claude-task-manager) las tare
 
 # Importar tareas de una reunión
 
-El Gestor de tareas (`{{APP_DIR}}`) guarda las tareas de todos los proyectos del usuario. Tras cada reunión, Claude genera un Doc con el resumen y un checklist; el usuario lo corrige (borra, cambia o añade tareas) y después pide importarlo. Esta skill convierte esa versión **editada** en tareas.
+El Gestor de tareas (`{{GESTOR}}`) guarda las tareas de todos los proyectos del usuario y, si está en un servidor, de su equipo. Tras cada reunión, Claude genera un Doc con el resumen y un checklist; el usuario lo corrige (borra, cambia o añade tareas) y después pide importarlo. Esta skill convierte esa versión **editada** en tareas.
 
 **El Doc es la fuente de verdad.** Si contradice la transcripción o el resumen del conector Meetings, manda el Doc. Meetings solo sirve para aclarar dudas del contexto, nunca para añadir tareas que el Doc no tiene.
 
 ## Herramienta
 
-Reutiliza el script de la skill `tareas-pendientes` (si no existe, dile al usuario que ejecute `php artisan tasks:install-skill` en el Gestor de tareas):
+Reutiliza el script de la skill `tareas-pendientes` (si no existe, dile al usuario que repita la instalación: en un servidor, con el comando de su panel → «Claude Code»; en local, con `php artisan tasks:install-skill` en la aplicación):
 
 ```sh
 S=~/.claude/skills/tareas-pendientes/tareas.sh

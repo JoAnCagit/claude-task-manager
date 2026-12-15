@@ -6,6 +6,7 @@ use App\Enums\ProjectStatus;
 use App\Models\Concerns\HasSyncUuid;
 use App\Models\Concerns\HasUtcTimestamps;
 use Database\Factories\ProjectFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class Project extends Model
 {
@@ -77,6 +79,49 @@ class Project extends Model
 
             return (int) DB::table('projects')->where('id', $projectId)->value('contador_tareas');
         });
+    }
+
+    /**
+     * Busca por código, id o nombre exacto y, si no hay ninguno, por coincidencia parcial única en el nombre.
+     *
+     * @param  Builder<Project>|null  $query  Proyectos entre los que se busca (por defecto, todos).
+     *
+     * @throws ValidationException Si no existe o la referencia es ambigua.
+     */
+    public static function findByReferenceOrFail(string $reference, ?Builder $query = null): self
+    {
+        $query ??= static::query();
+        $reference = trim($reference);
+        $fail = fn (string $message) => throw ValidationException::withMessages(['proyecto' => $message]);
+
+        if ($reference === '') {
+            $fail('Indica el proyecto.');
+        }
+
+        if ($project = $query->clone()->where('codigo', Str::upper($reference))->first()) {
+            return $project;
+        }
+
+        if (ctype_digit($reference) && $project = $query->clone()->find((int) $reference)) {
+            return $project;
+        }
+
+        $exact = $query->clone()->whereRaw('lower(nombre) = ?', [mb_strtolower($reference)])->get();
+        $matches = $exact->isNotEmpty()
+            ? $exact
+            : $query->clone()->where('nombre', 'like', '%'.addcslashes($reference, '%_\\').'%')->get();
+
+        return $matches->count() === 1
+            ? $matches->first()
+            : $fail($matches->isEmpty()
+                ? "No existe el proyecto «{$reference}»."
+                : "«{$reference}» coincide con varios proyectos: {$matches->pluck('nombre')->implode(', ')}. Usa el id.");
+    }
+
+    /** Proyectos a los que llega un usuario: los de organizaciones activas, como en el panel. */
+    public function scopeAccessible(Builder $query): Builder
+    {
+        return $query->whereHas('organization', fn (Builder $organization) => $organization->where('activa', true));
     }
 
     protected function casts(): array

@@ -29,9 +29,11 @@ class CreateTask extends Command
 
     public function handle(): int
     {
-        $project = $this->findProject(trim((string) $this->argument('proyecto')));
+        try {
+            $project = Project::findByReferenceOrFail((string) $this->argument('proyecto'));
+        } catch (ValidationException $exception) {
+            $this->error(collect($exception->errors())->flatten()->implode(' '));
 
-        if (! $project) {
             return self::FAILURE;
         }
 
@@ -109,39 +111,6 @@ class CreateTask extends Command
         $this->info("Tarea {$task->codigo} «{$task->titulo}» ({$project->nombre}) creada.");
 
         return self::SUCCESS;
-    }
-
-    /** Busca por código o id; si no, por nombre exacto y, en su defecto, por coincidencia parcial única. */
-    private function findProject(string $reference): ?Project
-    {
-        if ($reference === '') {
-            $this->error('Indica el proyecto.');
-
-            return null;
-        }
-
-        if ($project = Project::query()->where('codigo', mb_strtoupper($reference))->first()) {
-            return $project;
-        }
-
-        if (ctype_digit($reference) && $project = Project::query()->find((int) $reference)) {
-            return $project;
-        }
-
-        $exact = Project::query()->whereRaw('lower(nombre) = ?', [mb_strtolower($reference)])->get();
-        $matches = $exact->isNotEmpty()
-            ? $exact
-            : Project::query()->where('nombre', 'like', '%'.addcslashes($reference, '%_\\').'%')->get();
-
-        if ($matches->count() === 1) {
-            return $matches->first();
-        }
-
-        $this->error($matches->isEmpty()
-            ? "No existe el proyecto «{$reference}»."
-            : "«{$reference}» coincide con varios proyectos: {$matches->pluck('nombre')->implode(', ')}. Usa el id.");
-
-        return null;
     }
 
     /**

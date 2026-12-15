@@ -42,6 +42,11 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Token personal del Claude Code de cada miembro del equipo (ver AppServiceProvider y ApiToken).
+        'api' => [
+            'driver' => 'api-token',
+        ],
     ],
 
     /*
