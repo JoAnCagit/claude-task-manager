@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\ApiToken;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\User;
 use App\Observers\ProjectObserver;
 use App\Observers\TaskObserver;
 use Filament\Actions\Action;
@@ -14,6 +16,11 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Support\View\Components\ModalComponent;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,12 +40,24 @@ class AppServiceProvider extends ServiceProvider
             URL::forceHttps();
         }
 
+        $this->configureApi();
         $this->configureFormModals();
         ModalComponent::closedByClickingAway(false);
 
         Project::observe(ProjectObserver::class);
         Task::observe(TaskObserver::class);
         FilamentTimezone::set(config('app.timezone'));
+    }
+
+    /** API que usa el Claude Code de cada miembro del equipo cuando la aplicación está en un servidor. */
+    private function configureApi(): void
+    {
+        Auth::viaRequest('api-token', fn (Request $request): ?User => ApiToken::authenticate($request->bearerToken()));
+
+        RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(120)->by($request->user()?->getKey() ?: $request->ip()));
+
+        Route::bind('tarea', fn (string $reference): Task => Task::findByReference($reference, Task::query()->accessible())
+            ?? abort(404, "No existe la tarea {$reference}."));
     }
 
     /** Crear/editar siempre en modal, con un ancho proporcional al número de campos del formulario. */

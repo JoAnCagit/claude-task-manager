@@ -9,7 +9,7 @@ La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esq
 | Dominio | Tablas |
 |---|---|
 | Negocio | `organizations`, `projects`, `tasks` |
-| Usuarios | `users`, `sessions` |
+| Usuarios | `users`, `sessions`, `api_tokens` |
 | Infraestructura | `notifications`, `jobs`, `failed_jobs`, `cache`, `cache_locks` |
 
 ## Reglas del esquema
@@ -60,6 +60,15 @@ Cada proyecto tiene un `codigo` obligatorio y único (2 a 6 letras o números en
 ## Cambio obligatorio de contraseña en `users`
 
 `must_change_password` (por defecto `false`) obliga al usuario a cambiar su contraseña antes de usar el panel: el middleware `EnsurePasswordIsChanged` lo lleva a la página de cambio hasta que lo haga, y al guardar la nueva contraseña se pone a `false`. El seeder crea el administrador inicial con la contraseña provisional y esta marca a `true`.
+
+## Accesos de Claude Code (`api_tokens`)
+
+Con la aplicación en un servidor, el Claude Code de cada persona usa la API con un token personal. Cada fila es un acceso de un usuario, normalmente uno por equipo (`nombre`).
+
+- Solo se guarda `token_hash` (SHA-256, único): el token se muestra una vez, al crearlo, y no se puede recuperar.
+- `ultimo_uso_en` se actualiza como mucho una vez por minuto.
+- Revocar un acceso borra su fila. Al eliminar un usuario se borran los suyos en cascada, y al restablecerle la contraseña desde «Usuarios», también.
+- Da acceso a lo mismo que el panel: los proyectos y tareas de las organizaciones activas. Con `must_change_password` a `true`, la API responde 403.
 
 ## Fecha de inicio de `tasks`
 

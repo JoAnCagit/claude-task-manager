@@ -7,6 +7,7 @@ erDiagram
     projects ||--o{ tasks : "contiene"
     users ||--o{ notifications : "recibe"
     users |o--o{ sessions : "inicia"
+    users ||--o{ api_tokens : "conecta"
 
     organizations {
         bigint id PK
@@ -78,6 +79,16 @@ erDiagram
         bigint notifiable_id
         text data
         timestamp read_at "null"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    api_tokens {
+        bigint id PK
+        bigint user_id FK
+        varchar nombre "equipo desde el que se usa"
+        char token_hash UK "64, SHA-256 del token"
+        timestamp ultimo_uso_en "null"
         timestamp created_at
         timestamp updated_at
     }

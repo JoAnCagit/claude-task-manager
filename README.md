@@ -32,6 +32,7 @@ La idea de fondo es sencilla: **qué tengo pendiente, qué está resuelto y de q
 - **Tablero kanban:** arrastra las tarjetas entre columnas (en móvil, con el menú «Mover a…»).
 - **Captura rápida** con `Alt+N` desde cualquier página.
 - **Avisos** por correo y en la campana del panel: resumen diario y aviso inmediato de tareas vencidas.
+- **Uso local o en equipo:** en tu propio equipo, o en un servidor al que entra todo el equipo y con el que se conecta el Claude Code de cada persona.
 - **Copias de seguridad** diarias de la base de datos, verificadas y con restauración. Se gestionan desde la sección **Base de datos** del panel o desde la terminal.
 
 La interfaz está en español.
@@ -78,6 +79,20 @@ Por defecto trabaja con las tareas del proyecto del repositorio en el que estás
 
 ### Instalación de la skill
 
+Hay dos formas, según dónde esté la aplicación. La skill se usa igual en las dos, y en cada equipo vale la última que se instaló.
+
+#### En un servidor, para todo el equipo
+
+Cada persona entra en el panel, crea su acceso en **Configuración → Claude Code** y ejecuta en su equipo el comando que aparece allí:
+
+```bash
+curl -fsSL https://TU-DOMINIO.com/claude/instalar | bash
+```
+
+Solo necesita `bash` y `curl`: la skill lee y escribe las tareas a través de la API de la aplicación, por HTTPS y con un token personal que se puede revocar. La base de datos no se expone. Los detalles están en la [guía de despliegue](doc/DESPLIEGUE.md#8-conectar-el-claude-code-de-cada-persona).
+
+#### En tu propio equipo
+
 La skill consulta directamente la base de datos MySQL de esta aplicación, así que necesita `bash` y el cliente `mysql` en el equipo donde trabajas con Claude Code.
 
 1. **Instálala** desde la carpeta de esta aplicación (vuelve a ejecutarlo para actualizarla):
@@ -98,13 +113,13 @@ También puedes marcar una tarea como resuelta desde la terminal:
 php artisan tasks:resolve <id> "Qué se hizo" --causa="Qué lo provocaba"
 ```
 
-El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](resources/claude/skills/tareas-pendientes/): los cambios se hacen allí y se reinstala.
+El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](resources/claude/skills/tareas-pendientes/): los cambios se hacen allí y se reinstala (en un servidor, cada persona repite el comando de instalación).
 
 ## Requisitos
 
 - PHP 8.3 o superior y Composer
 - MySQL 8 o MariaDB
-- `bash` y el cliente `mysql`, para la skill de Claude Code (en Windows, `bash` lo pone Git Bash)
+- `bash` y el cliente `mysql`, para la skill de Claude Code en local (en Windows, `bash` lo pone Git Bash). Con la aplicación en un servidor, a cada persona le bastan `bash` y `curl`
 
 Funciona en Linux, macOS y Windows. Los pasos de Windows que cambian están en [Instalación en Windows](#instalación-en-windows).
 
@@ -269,7 +284,7 @@ En producción, conviene poner antes la aplicación en mantenimiento (`php artis
 
 ## Despliegue
 
-La guía de producción (Nginx con HTTPS, servicios systemd para la cola y el programador, actualizaciones y base de datos) está en [`doc/DESPLIEGUE.md`](doc/DESPLIEGUE.md).
+La guía de producción (Nginx con HTTPS, servicios systemd para la cola y el programador, actualizaciones, base de datos y conexión del Claude Code de cada persona) está en [`doc/DESPLIEGUE.md`](doc/DESPLIEGUE.md).
 
 ## Documentación
 

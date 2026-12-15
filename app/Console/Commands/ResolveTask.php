@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\TaskStatus;
 use App\Models\Task;
 use Illuminate\Console\Attributes\AsCommand;
 use Illuminate\Console\Command;
@@ -25,14 +24,7 @@ class ResolveTask extends Command
             return self::FAILURE;
         }
 
-        if ($task->estado?->isClosed()) {
-            $this->error("La tarea {$task->codigo} ya está «{$task->estado->label()}».");
-
-            return self::FAILURE;
-        }
-
         $solucion = trim((string) $this->argument('solucion'));
-        $causa = trim((string) $this->option('causa'));
 
         if ($solucion === '') {
             $this->error('La solución no puede estar vacía.');
@@ -40,12 +32,11 @@ class ResolveTask extends Command
             return self::FAILURE;
         }
 
-        // La descripción no se toca: la causa y la solución tienen sus propios campos.
-        $task->causa = $causa === '' ? null : $causa;
-        $task->solucion = $solucion;
-        // `resuelta_en` y los campos de «esperando» los ajusta TaskObserver.
-        $task->estado = TaskStatus::Resuelta;
-        $task->save();
+        if (! $task->resolve($solucion, $this->option('causa'))) {
+            $this->error("La tarea {$task->codigo} ya está «{$task->estado->label()}».");
+
+            return self::FAILURE;
+        }
 
         $this->info("Tarea {$task->codigo} «{$task->titulo}» ({$task->project?->nombre}) marcada como resuelta.");
 
