@@ -8,7 +8,7 @@ Centro de control de proyectos y tareas: **qué tengo pendiente, qué está resu
 |---|---|
 | **Hoy** | Atrasadas, vencen hoy, próximos 7 días y tareas esperando (con días de espera). Abrir cada mañana |
 | **Tablero** | Pendiente → En curso → Esperando → Resuelta (hecha, en prueba) → Implementada (ya en producción). Arrastra tarjetas para cambiar el estado |
-| **Tareas** | Lista con filtros (proyecto, estado, prioridad, vencidas, esperando demasiado). Por defecto oculta las resueltas e implementadas. Una tarea resuelta se marca como implementada con el botón del cohete |
+| **Tareas** | Lista con filtros (proyecto, estado, prioridad, vencidas, esperando demasiado). Por defecto oculta las resueltas e implementadas. Una tarea resuelta se marca como implementada con el botón del cohete. **Exportar** (junto a la búsqueda y los filtros) descarga al momento, en Excel o PDF y con las columnas que se marquen, las tareas que se están viendo (pestaña, proyecto, filtros y búsqueda); con tareas seleccionadas, sus acciones permiten exportar solo esas |
 | **Proyectos** | Cuántas tareas pendientes, atrasadas, resueltas e implementadas tiene cada uno; al abrirlo, sus tareas por estado |
 | **Claude Code** | Con la aplicación en un servidor, conecta tu Claude Code: crea tu acceso personal y copia el comando de instalación |
 | **Organizaciones** | Espacios separados (nombre y color). Un selector arriba cambia entre ellas |

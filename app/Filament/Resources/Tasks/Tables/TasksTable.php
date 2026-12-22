@@ -6,9 +6,12 @@ use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
 use App\Enums\TaskType;
 use App\Filament\Resources\Tasks\Schemas\TaskInfolist;
+use App\Models\Project;
 use App\Models\Task;
 use App\Services\LocalDateTimeFormatter;
+use App\Services\TaskExport;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -19,6 +22,8 @@ use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Support\Enums\FontFamily;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -32,6 +37,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TasksTable
 {
@@ -186,8 +193,19 @@ class TasksTable
             ->recordActionsColumnLabel('Acciones')
             ->recordAction(null)
             ->recordUrl(null)
+            // En la barra de la tabla, junto al selector de proyecto, la búsqueda y los filtros.
             ->toolbarActions([
+                ActionGroup::make([
+                    static::exportAction(TaskExport::Xlsx, 'Excel'),
+                    static::exportAction(TaskExport::Pdf, 'PDF'),
+                ])
+                    ->label('Exportar')
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->color('gray')
+                    ->button(),
                 BulkActionGroup::make([
+                    static::exportBulkAction(TaskExport::Xlsx, 'Exportar seleccionadas a Excel'),
+                    static::exportBulkAction(TaskExport::Pdf, 'Exportar seleccionadas a PDF'),
                     BulkAction::make('resolver')
                         ->label('Resolver seleccionadas')
                         ->color('success')
@@ -213,6 +231,97 @@ class TasksTable
                     ForceDeleteBulkAction::make()->label('Eliminar definitivamente las seleccionadas'),
                 ]),
             ]);
+    }
+
+    /** Descarga al momento las tareas que se están viendo: pestaña, proyecto, filtros, búsqueda y orden. */
+    protected static function exportAction(string $format, string $label): Action
+    {
+        return Action::make("exportar-{$format}")
+            ->label($label)
+            ->icon($format === TaskExport::Pdf ? Heroicon::OutlinedDocumentText : Heroicon::OutlinedTableCells)
+            ->modalHeading("Exportar a {$label}")
+            ->modalSubmitActionLabel('Descargar')
+            ->modalWidth(Width::Large)
+            ->schema(static::exportColumnsForm($format))
+            ->action(fn (array $data, $livewire): StreamedResponse => app(TaskExport::class)->download(
+                $livewire->getTableQueryForExport()->with('project')->lazy(),
+                $format,
+                static::rememberExportColumns($format, $data['columnas']),
+                static::exportFileName(),
+                static::exportTitle($livewire),
+            ));
+    }
+
+    protected static function exportBulkAction(string $format, string $label): BulkAction
+    {
+        return BulkAction::make("exportar-{$format}")
+            ->label($label)
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->modalHeading($label)
+            ->modalSubmitActionLabel('Descargar')
+            ->modalWidth(Width::Large)
+            ->schema(static::exportColumnsForm($format))
+            ->action(fn (array $data, Collection $records): StreamedResponse => app(TaskExport::class)->download(
+                $records->load('project'),
+                $format,
+                static::rememberExportColumns($format, $data['columnas']),
+                static::exportFileName(),
+                'Tareas seleccionadas de '.Filament::getTenant()?->nombre,
+            ));
+    }
+
+    /**
+     * Casillas para elegir las columnas del archivo; vienen marcadas las de la última exportación en ese formato.
+     *
+     * @return array<CheckboxList>
+     */
+    protected static function exportColumnsForm(string $format): array
+    {
+        $export = app(TaskExport::class);
+
+        return [
+            CheckboxList::make('columnas')
+                ->label('Columnas')
+                ->options($export->columns())
+                ->default(fn (): array => session(static::exportColumnsSessionKey($format), $export->defaultColumns($format)))
+                ->required()
+                ->columns(2)
+                ->bulkToggleable(),
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $columns
+     * @return list<string>
+     */
+    protected static function rememberExportColumns(string $format, array $columns): array
+    {
+        $columns = app(TaskExport::class)->onlyKnownColumns($columns);
+        session([static::exportColumnsSessionKey($format) => $columns]);
+
+        return $columns;
+    }
+
+    protected static function exportColumnsSessionKey(string $format): string
+    {
+        return "tareas.exportar.{$format}.columnas";
+    }
+
+    protected static function exportFileName(): string
+    {
+        return 'tareas-'.Str::slug(Filament::getTenant()?->nombre).'-'.now()->format('Y-m-d-His');
+    }
+
+    /** Organización, proyecto elegido y pestaña: lo que hay en el PDF. */
+    protected static function exportTitle($livewire): string
+    {
+        $tabs = method_exists($livewire, 'getTabs') ? $livewire->getTabs() : [];
+
+        return collect([
+            'Tareas de '.Filament::getTenant()?->nombre,
+            filled($livewire->projectId ?? null) ? Project::query()->whereKey($livewire->projectId)->value('nombre') : null,
+            ($tabs[$livewire->activeTab ?? null] ?? null)?->getLabel(),
+        ])->filter()->implode(' · ');
     }
 
     /** «Hoy», «1 día», «12 días»…; si está resuelta, lo que tardó en resolverse. */
