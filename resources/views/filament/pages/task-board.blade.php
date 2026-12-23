@@ -121,7 +121,7 @@
                                         </span>
                                     @endif
                                     @if ($task->estado === TaskStatus::Esperando)
-                                        <span class="kb-tag warning">Esperando a {{ $task->esperando_a }} · {{ $task->waitingDays() }} d</span>
+                                        <span class="kb-tag warning" title="{{ $task->esperando_a }}">Esperando a {{ Str::limit($task->waitingForSummary(), 40) }} · {{ $task->waitingDays() }} d</span>
                                     @endif
                                 </div>
                             @endif

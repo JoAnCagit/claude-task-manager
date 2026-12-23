@@ -214,7 +214,8 @@ case "${1:-}" in
              DATEDIFF(CURDATE(), t.fecha_inicio) AS dias,
              $(local_dt t.fecha_limite) AS limite,
              IF(t.fecha_limite IS NOT NULL AND t.fecha_limite < UTC_TIMESTAMP(), 'SI', '') AS vencida,
-             t.esperando_a,
+             -- Una lista (una cosa por línea) se une en una línea para no romper la tabla.
+             REPLACE(REPLACE(t.esperando_a, '\r', ''), '\n', ' · ') AS esperando_a,
              IF(t.descripcion IS NULL OR t.descripcion = '', '', 'si') AS descripcion,
              IF(t.imagenes IS NULL OR JSON_LENGTH(t.imagenes) = 0, 0, JSON_LENGTH(t.imagenes)) AS capturas
       FROM tasks t

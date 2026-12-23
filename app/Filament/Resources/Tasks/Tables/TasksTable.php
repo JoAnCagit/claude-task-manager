@@ -119,9 +119,10 @@ class TasksTable
                     ->placeholder('—')
                     ->searchable()
                     ->sortable()
-                    // Texto largo: se corta con «...» y el texto completo sale al pasar el ratón.
+                    // En una línea y cortado con «...»; el texto completo (con sus saltos de línea) sale al pasar el ratón.
+                    ->state(fn (Task $record): ?string => $record->waitingForSummary())
                     ->limit(22)
-                    ->tooltip(fn (Task $record): ?string => mb_strlen((string) $record->esperando_a) > 22
+                    ->tooltip(fn (Task $record): ?string => mb_strlen((string) $record->waitingForSummary()) > 22
                         ? $record->esperando_a
                         : null),
                 TextColumn::make('fecha_inicio')

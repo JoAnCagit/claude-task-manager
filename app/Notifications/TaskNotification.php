@@ -145,7 +145,7 @@ abstract class TaskNotification extends Notification implements ShouldQueue
         }
 
         if ($task->esperando_a) {
-            $parts[] = "esperando a {$task->esperando_a} ({$task->waitingDays()} d)";
+            $parts[] = "esperando a {$task->waitingForSummary()} ({$task->waitingDays()} d)";
         }
 
         return implode(' · ', $parts);

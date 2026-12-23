@@ -135,6 +135,16 @@ it('crea una tarea con las opciones indicadas', function (): void {
         ->and(Task::query()->sole()->fecha_limite->format('Y-m-d H:i'))->toBe('2026-12-31 18:00');
 });
 
+it('acepta en esperando a una lista de varias líneas más larga que un texto corto', function (): void {
+    $list = collect(range(1, 12))->map(fn (int $n): string => "- Documento número {$n} firmado por el cliente")->implode("\n");
+
+    $this->postJson('/api/v1/tareas', ['proyecto' => 'TIE', 'titulo' => 'Alta', 'estado' => 'esperando', 'esperando_a' => $list])
+        ->assertCreated();
+
+    expect(mb_strlen($list))->toBeGreaterThan(255)
+        ->and(Task::query()->sole()->esperando_a)->toBe($list);
+});
+
 it('al simular no crea nada', function (): void {
     $this->postJson('/api/v1/tareas', ['proyecto' => 'TIE', 'titulo' => 'Prueba', 'simular' => '1'])
         ->assertOk()

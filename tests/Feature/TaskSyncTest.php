@@ -213,6 +213,17 @@ it('respeta las tareas eliminadas aquí', function (): void {
         ->and(Task::count())->toBe(0);
 });
 
+it('importa un esperando a de varias líneas más largo que un texto corto', function (): void {
+    $list = str_repeat("- Firma del contrato pendiente de revisión\n", 10);
+    ($this->task)(['estado' => TaskStatus::Esperando, 'esperando_a' => $list]);
+    $payload = app(TaskSync::class)->export($this->org);
+    ($this->wipe)();
+
+    $result = app(TaskSync::class)->import($this->org, $payload);
+
+    expect($result['tasks_created'])->toBe(1)->and(Task::query()->sole()->esperando_a)->toBe($list);
+});
+
 it('omite las tareas no válidas sin perder las demás', function (): void {
     ($this->task)(['titulo' => 'Buena']);
     ($this->task)(['titulo' => 'Mala']);

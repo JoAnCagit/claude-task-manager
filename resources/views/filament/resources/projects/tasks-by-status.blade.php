@@ -39,7 +39,7 @@
                         <a href="{{ TaskResource::getUrl('index', ['tableAction' => 'edit', 'tableActionRecord' => $task->getKey()]) }}"><span class="pv-id">{{ $task->codigo }}</span> {{ $task->titulo }}</a>
                         <span class="pv-sub {{ $task->isOverdue() ? 'pv-over' : '' }}">
                             @if ($task->fecha_limite){{ $task->isOverdue() ? 'Vencida · ' : '' }}{{ $formatter->format($task->fecha_limite) }} · @endif
-                            @if ($task->estado === TaskStatus::Esperando)Esperando a {{ $task->esperando_a }} ({{ $task->waitingDays() }} d)@endif
+                            @if ($task->estado === TaskStatus::Esperando)Esperando a {{ $task->waitingForSummary() }} ({{ $task->waitingDays() }} d)@endif
                         </span>
                     </li>
                 @endforeach

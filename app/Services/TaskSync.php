@@ -365,7 +365,7 @@ class TaskSync
 
         if (
             ! $this->isText($data['titulo'] ?? null, self::MAX_STRING, required: true)
-            || ! $this->isText($data['esperando_a'] ?? null, self::MAX_STRING)
+            || ! $this->isText($data['esperando_a'] ?? null, self::MAX_TEXT)
             || ! $this->isText($data['descripcion'] ?? null, self::MAX_TEXT)
             || ! $this->isText($data['causa'] ?? null, self::MAX_TEXT)
             || ! $this->isText($data['solucion'] ?? null, self::MAX_TEXT)

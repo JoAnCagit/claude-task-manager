@@ -46,9 +46,11 @@ class TaskForm
                     ->required()
                     ->columnSpan(2),
                 static::dueDatePicker()->columnSpan(2),
-                TextInput::make('esperando_a')
+                Textarea::make('esperando_a')
                     ->label('Esperando a / de qué depende')
-                    ->maxLength(255)
+                    ->helperText('Si es una lista, pon una cosa por línea.')
+                    ->rows(2)
+                    ->autosize()
                     ->required(fn (Get $get): bool => $get('estado') === TaskStatus::Esperando->value)
                     ->visible(fn (Get $get): bool => $get('estado') === TaskStatus::Esperando->value)
                     ->columnSpanFull(),

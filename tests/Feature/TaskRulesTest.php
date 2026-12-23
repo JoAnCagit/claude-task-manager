@@ -39,6 +39,12 @@ it('al pasar a esperando guarda desde cuándo y al salir lo limpia', function ()
     expect($task->fresh()->esperando_a)->toBeNull()->and($task->fresh()->esperando_desde)->toBeNull();
 });
 
+it('resume en una línea una lista de esperando a, sin viñetas ni líneas vacías', function (): void {
+    $task = ($this->make)(['estado' => TaskStatus::Esperando, 'esperando_a' => "- Logo del cliente\r\n\n* Textos de la portada\n• Acceso al hosting  "]);
+
+    expect($task->waitingForSummary())->toBe('Logo del cliente, Textos de la portada, Acceso al hosting');
+});
+
 it('resolver guarda la fecha de resolución y reabrir la quita', function (): void {
     $task = ($this->make)();
 

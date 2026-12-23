@@ -25,7 +25,7 @@ class StoreTaskRequest extends FormRequest
             'prioridad' => ['nullable', Rule::enum(TaskPriority::class)],
             'estado' => ['nullable', Rule::enum(TaskStatus::class)],
             'limite' => ['nullable', 'date'],
-            'esperando_a' => ['nullable', 'required_if:estado,'.TaskStatus::Esperando->value, 'string', 'max:255'],
+            'esperando_a' => ['nullable', 'required_if:estado,'.TaskStatus::Esperando->value, 'string', 'max:'.ResolveTaskRequest::MAX_TEXT],
             'descripcion' => ['nullable', 'string', 'max:'.ResolveTaskRequest::MAX_TEXT],
             'simular' => ['nullable', 'boolean'],
         ];

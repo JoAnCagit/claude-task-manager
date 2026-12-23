@@ -9,7 +9,7 @@ use App\Models\Project;
 use App\Models\Task;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -126,9 +126,11 @@ class TaskBoard extends Page
             ->modalSubmitActionLabel('Mover a «Esperando»')
             ->modalWidth('md')
             ->schema([
-                TextInput::make('esperando_a')
+                Textarea::make('esperando_a')
                     ->label('Esperando a / de qué depende')
-                    ->maxLength(255)
+                    ->helperText('Si es una lista, pon una cosa por línea.')
+                    ->rows(2)
+                    ->autosize()
                     ->required()
                     ->autofocus(),
             ])

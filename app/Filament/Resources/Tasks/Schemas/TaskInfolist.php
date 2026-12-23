@@ -123,7 +123,7 @@ class TaskInfolist
                     })
                     ->icon(fn (Task $record): ?Heroicon => $record->isOverdue() ? Heroicon::OutlinedExclamationTriangle : null)
                     ->weight(fn (Task $record): ?FontWeight => $record->isOverdue() ? FontWeight::SemiBold : null),
-                TextEntry::make('esperando_a')
+                static::text('esperando_a')
                     ->label('Esperando a')
                     ->visible(fn (Task $record): bool => filled($record->esperando_a)),
                 TextEntry::make('esperando_desde')

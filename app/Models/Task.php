@@ -190,6 +190,22 @@ class Task extends Model
         return max(0, (int) $this->fecha_inicio->copy()->startOfDay()->diffInDays($end->copy()->startOfDay()));
     }
 
+    /**
+     * «Esperando a» en una sola línea, para mostrarlo dentro de un texto: si es una
+     * lista (una cosa por línea, con o sin viñetas), las une con comas.
+     */
+    public function waitingForSummary(): ?string
+    {
+        if (blank($this->esperando_a)) {
+            return null;
+        }
+
+        return collect(preg_split('/\R/u', $this->esperando_a))
+            ->map(fn (string $line): string => trim(preg_replace('/^\s*[-*•]\s*/u', '', $line)))
+            ->filter()
+            ->implode(', ');
+    }
+
     /** Días completos que lleva esperando (0 si no está en «Esperando»). */
     public function waitingDays(): int
     {

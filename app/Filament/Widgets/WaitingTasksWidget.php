@@ -40,9 +40,9 @@ class WaitingTasksWidget extends TaskDashboardTableWidget
             TextColumn::make('esperando_a')
                 ->label('Esperando a')
                 ->placeholder('—')
-                // Texto largo: se parte en varias líneas en vez de ensanchar la columna.
+                // Texto largo: se parte en varias líneas en vez de ensanchar la columna; las listas, una cosa por línea.
                 ->wrap()
-                ->extraAttributes(['style' => 'min-width: 10rem; max-width: 16rem; overflow-wrap: anywhere;']),
+                ->extraAttributes(['style' => 'min-width: 10rem; max-width: 16rem; overflow-wrap: anywhere; white-space: pre-line;']),
         ]);
 
         return [
