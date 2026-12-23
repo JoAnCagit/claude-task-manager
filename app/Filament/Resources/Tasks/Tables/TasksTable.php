@@ -118,11 +118,15 @@ class TasksTable
                     ->label('Esperando a')
                     ->placeholder('—')
                     ->searchable()
-                    // Texto largo: se parte en varias líneas en vez de ensanchar la columna.
-                    ->wrap()
-                    ->extraAttributes(['style' => 'max-width: 16rem; overflow-wrap: anywhere;']),
+                    ->sortable()
+                    // Texto largo: se corta con «...» y el texto completo sale al pasar el ratón.
+                    ->limit(22)
+                    ->tooltip(fn (Task $record): ?string => mb_strlen((string) $record->esperando_a) > 22
+                        ? $record->esperando_a
+                        : null),
                 TextColumn::make('fecha_inicio')
                     ->label('Antigüedad')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Task $record): string => static::ageLabel($record))
                     ->tooltip(fn (Task $record): string => static::ageTooltip($record))
                     // Ordenar por antigüedad es lo inverso de ordenar por fecha de inicio.
@@ -131,8 +135,9 @@ class TasksTable
                 TextColumn::make('fecha_limite')
                     ->label('Fecha límite')
                     ->state(fn (Task $record): string => app(LocalDateTimeFormatter::class)
-                        ->format($record->fecha_limite))
+                        ->format($record->fecha_limite, withWeekday: false))
                     ->placeholder('Sin fecha')
+                    ->width('7rem')
                     ->color(fn (Task $record): string => $record->isOverdue() ? 'danger' : 'gray')
                     ->sortable(),
             ])
