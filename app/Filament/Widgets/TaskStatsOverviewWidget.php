@@ -29,6 +29,10 @@ class TaskStatsOverviewWidget extends StatsOverviewWidget
             ->first();
 
         return [
+            Stat::make('Total de tareas', (int) $totals->total)
+                ->description('Todas las tareas')
+                ->descriptionIcon('heroicon-m-clipboard-document-list')
+                ->color('gray'),
             Stat::make('Atrasadas', Task::query()
                 ->where('organization_id', $organizationId)
                 ->overdue()
@@ -50,10 +54,6 @@ class TaskStatsOverviewWidget extends StatsOverviewWidget
                 ->description('Pendientes de terceros')
                 ->descriptionIcon('heroicon-m-pause-circle')
                 ->color('info'),
-            Stat::make('Total de tareas', (int) $totals->total)
-                ->description('Todas las tareas')
-                ->descriptionIcon('heroicon-m-clipboard-document-list')
-                ->color('gray'),
             Stat::make('Resueltas', (int) $totals->resueltas)
                 ->description('Hechas, sin aplicar en producción')
                 ->descriptionIcon('heroicon-m-check-circle')

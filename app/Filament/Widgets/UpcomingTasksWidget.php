@@ -13,7 +13,7 @@ class UpcomingTasksWidget extends TaskDashboardTableWidget
 
     protected function accentColor(): string
     {
-        return 'gray';
+        return 'amber';
     }
 
     protected function headingIcon(): string

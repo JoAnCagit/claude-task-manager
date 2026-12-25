@@ -4,7 +4,6 @@ use App\Enums\TaskStatus;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Task;
-use App\Services\LocalDateTimeFormatter;
 use App\Services\TaskSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -61,13 +60,6 @@ it('cuenta los días de espera por días completos del calendario', function ():
 
     expect(Task::waitingTooLong()->pluck('titulo')->all())->toBe(['Tres']);
 });
-
-it('expresa la fecha límite en días respecto a hoy', function (string $date, string $expected): void {
-    expect(app(LocalDateTimeFormatter::class)->relativeDay(Carbon::parse($date)))->toBe($expected);
-})->with([
-    ['2026-12-25', 'hoy'], ['2026-12-26', 'mañana'], ['2026-12-24', 'ayer'],
-    ['2026-12-28', 'en 3 días'], ['2026-12-22', 'hace 3 días'],
-]);
 
 it('la sincronización conserva los días, también entre zonas horarias', function (): void {
     ($this->make)([

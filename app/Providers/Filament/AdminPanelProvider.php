@@ -58,6 +58,7 @@ class AdminPanelProvider extends PanelProvider
                 'warning' => Color::Blue,
                 'info' => Color::Violet,
                 'teal' => Color::Teal,
+                'amber' => Color::Amber,
             ])
             ->sidebarWidth('15rem')
             // El selector de organización va en la barra superior, no en el menú lateral.
@@ -137,7 +138,7 @@ class AdminPanelProvider extends PanelProvider
 
     /**
      * Tablas del Resumen: cada una es una tarjeta con franja de color arriba,
-     * cabecera tintada con icono y contador, y encabezados de columna discretos,
+     * cabecera tintada con icono y contador, y encabezados de columna sombreados,
      * para que se distinga dónde acaba una tabla y empieza la siguiente.
      * El color de cada tabla llega en las variables --dash-400/500/600.
      */
@@ -151,7 +152,7 @@ class AdminPanelProvider extends PanelProvider
             .dark .fi-dash-table .fi-ta-ctn { box-shadow: 0 0 0 1px rgb(255 255 255 / .1); }
 
             .fi-dash-table .fi-ta-header {
-                padding-block: .75rem;
+                padding-block: .5rem;
                 background-color: color-mix(in oklab, var(--dash-500) 6%, transparent);
             }
             .fi-dash-heading { display: flex; align-items: center; gap: .625rem; font-size: .9375rem; }
@@ -172,14 +173,21 @@ class AdminPanelProvider extends PanelProvider
             }
             .dark .fi-dash-heading-count { background-color: rgb(255 255 255 / .08); color: var(--gray-300); box-shadow: none; }
 
-            .fi-dash-table .fi-ta-table > thead > tr { background-color: transparent; }
+            .fi-dash-table .fi-ta-table > thead > tr { background-color: var(--gray-100); }
+            .dark .fi-dash-table .fi-ta-table > thead > tr { background-color: rgb(255 255 255 / .06); }
             .fi-dash-table .fi-ta-header-cell {
-                padding-block: .625rem;
+                padding-block: .375rem;
                 font-size: .8125rem; line-height: 1.25rem; font-weight: 600;
                 color: var(--gray-950);
             }
             .fi-dash-table .fi-ta-header-cell :is(span, button) { color: inherit; font-size: inherit; }
             .dark .fi-dash-table .fi-ta-header-cell { color: #fff; }
+
+            /* Filas compactas; en móvil las filas se apilan y conservan su separación. */
+            @media (min-width: 40rem) {
+                .fi-dash-table .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell .fi-ta-text:not(.fi-inline),
+                .fi-dash-table .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) { padding-block: .5rem; }
+            }
 
             .fi-dash-table .fi-ta-ctn:has(.fi-ta-empty-state) .fi-ta-table > thead { display: none; }
             .fi-dash-table .fi-ta-empty-state { padding-block: 1rem; border-top: 0; }

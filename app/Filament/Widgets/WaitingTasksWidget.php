@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Services\LocalDateTimeFormatter;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class WaitingTasksWidget extends TaskDashboardTableWidget
 {
@@ -40,9 +41,10 @@ class WaitingTasksWidget extends TaskDashboardTableWidget
             TextColumn::make('esperando_a')
                 ->label('Esperando a')
                 ->placeholder('—')
+                ->formatStateUsing(fn (string $state): HtmlString => new HtmlString(nl2br(e(trim($state)))))
                 // Texto largo: se parte en varias líneas en vez de ensanchar la columna; las listas, una cosa por línea.
                 ->wrap()
-                ->extraAttributes(['style' => 'min-width: 10rem; max-width: 16rem; overflow-wrap: anywhere; white-space: pre-line;']),
+                ->extraAttributes(['style' => 'min-width: 10rem; max-width: 16rem; overflow-wrap: anywhere;']),
         ]);
 
         return [

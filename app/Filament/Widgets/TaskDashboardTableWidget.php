@@ -95,8 +95,6 @@ abstract class TaskDashboardTableWidget extends TableWidget
                 ->extraAttributes(['style' => 'min-width: 8.5rem;'])
                 ->state(fn (Task $record): string => app(LocalDateTimeFormatter::class)
                     ->format($record->fecha_limite))
-                ->description(fn (Task $record): ?string => app(LocalDateTimeFormatter::class)
-                    ->relativeDay($record->fecha_limite))
                 ->color(fn (Task $record): string => $record->isOverdue() ? 'danger' : 'gray')
                 ->sortable(),
         ];
