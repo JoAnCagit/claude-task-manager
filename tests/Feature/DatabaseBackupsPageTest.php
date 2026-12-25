@@ -183,7 +183,7 @@ it('sube una copia de otra instalación con su fecha original y la puede restaur
 
     $name = 'claude-task-manager-20261115-093000-subida.sqlite.gz';
     expect(array_map('basename', $this->backup->list()))->toBe([$name])
-        ->and(decoct(fileperms($this->backup->latest()) & 0777))->toBe('600');
+        ->and(decoct(fileperms($this->backup->latest()) & 0777))->toBe('640');
 
     Livewire::test(DatabaseBackups::class)
         ->callAction(TestAction::make('restaurar')->table($name))

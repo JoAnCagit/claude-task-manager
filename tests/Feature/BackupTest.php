@@ -37,7 +37,8 @@ it('crea una copia comprimida y verificada', function (): void {
 
     expect($files)->toHaveCount(1)
         ->and($files[0])->toEndWith('.sqlite.gz')
-        ->and(decoct(fileperms($files[0]) & 0777))->toBe('600');
+        ->and(decoct(fileperms($files[0]) & 0777))->toBe('640')
+        ->and(decoct(fileperms(dirname($files[0])) & 0777))->toBe('770');
     $this->artisan('backup:verify')->assertSuccessful();
 });
 

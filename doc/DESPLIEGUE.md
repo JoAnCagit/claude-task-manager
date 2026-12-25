@@ -194,7 +194,7 @@ TU-USUARIO ALL=(root) NOPASSWD: /bin/systemctl restart claude-task-manager-queue
 | Copia comprimida de la base de datos (con verificación) | Cada día a las 2:00 (zona horaria de la aplicación, `BACKUP_TIME`) | `php artisan backup:run` |
 | Prueba de restauración completa en una base temporal | Cada domingo a las 3:30 | `php artisan backup:verify --full` |
 
-- Las copias están en `storage/app/private/backups/` (cambia la carpeta con `BACKUP_PATH`), con permisos `600`. Se conservan `BACKUP_KEEP_DAYS` días (14 por defecto); la más reciente nunca se borra.
+- Las copias están en `storage/app/private/backups/` (cambia la carpeta con `BACKUP_PATH`), con permisos `640` en una carpeta `770`: las leen su dueño y su grupo, y nadie más. Se conservan `BACKUP_KEEP_DAYS` días (14 por defecto); la más reciente nunca se borra.
 - **Copia fuera del servidor (imprescindible):** una copia en el mismo disco no protege de un fallo del servidor. Sincroniza la carpeta con otro lugar, por ejemplo a diario desde otra máquina:
 
   ```bash
