@@ -16,7 +16,7 @@ class ClaudeSkills
     public const IMPORT = 'importar-tareas-reunion';
 
     /** Marcadores de las plantillas. */
-    public const PLACEHOLDERS = ['{{GESTOR}}', '{{APP_DIR}}', '{{API_URL}}', '{{TOKEN_NAME}}'];
+    public const PLACEHOLDERS = ['{{GESTOR}}', '{{APP_DIR}}', '{{API_URL}}', '{{TOKEN_NAME}}', '{{PHP_BINARY}}', '{{PHP_INI}}'];
 
     /**
      * Archivos de una skill para usar la aplicación en este mismo equipo.
@@ -28,7 +28,12 @@ class ClaudeSkills
         // Barras normales también en Windows: las skills usan un script de bash (Git Bash) y C:/... funciona allí.
         $appDir = str_replace('\\', '/', base_path());
 
-        return $this->render($skill, [$appDir, $appDir, '', '']);
+        // El PHP que ejecuta la instalación, con su php.ini: Herd o Flock cambian de versión según la carpeta y en
+        // Windows su «php» puede ser un .bat, que Git Bash no encuentra.
+        $php = str_replace('\\', '/', PHP_BINARY);
+        $ini = str_replace('\\', '/', (string) php_ini_loaded_file());
+
+        return $this->render($skill, [$appDir, $appDir, '', '', $php, $ini]);
     }
 
     /**
@@ -38,7 +43,7 @@ class ClaudeSkills
      */
     public function remote(string $skill, string $apiUrl): array
     {
-        return $this->render($skill, [$apiUrl, '', $apiUrl, $this->tokenName($apiUrl)]);
+        return $this->render($skill, [$apiUrl, '', $apiUrl, $this->tokenName($apiUrl), '', '']);
     }
 
     /** Script de bash que instala las skills en el equipo de un miembro del equipo y guarda su token. */
@@ -74,7 +79,7 @@ class ClaudeSkills
     }
 
     /**
-     * @param  array{string, string, string, string}  $values  Valores de PLACEHOLDERS, en el mismo orden.
+     * @param  array{string, string, string, string, string, string}  $values  Valores de PLACEHOLDERS, en el mismo orden.
      * @return array<string, string>
      */
     private function render(string $skill, array $values): array

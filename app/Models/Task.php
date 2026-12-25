@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\LocalDate;
 use App\Casts\UtcDateTime;
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
@@ -42,8 +43,8 @@ class Task extends Model
             'estado' => TaskStatus::class,
             'prioridad' => TaskPriority::class,
             'fecha_inicio' => 'date',
-            'fecha_limite' => UtcDateTime::class,
-            'esperando_desde' => UtcDateTime::class,
+            'fecha_limite' => LocalDate::class,
+            'esperando_desde' => LocalDate::class,
             'resuelta_en' => UtcDateTime::class,
             'implementada_en' => UtcDateTime::class,
             'vencida_avisada_en' => UtcDateTime::class,
@@ -121,7 +122,7 @@ class Task extends Model
     public function scopeOrderByUrgency(Builder $query): Builder
     {
         return $query
-            ->orderByRaw('CASE WHEN fecha_limite < ? THEN 0 ELSE 1 END', [UtcDateTime::toStorage(now())])
+            ->orderByRaw('CASE WHEN fecha_limite < ? THEN 0 ELSE 1 END', [LocalDate::toStorage(now())])
             ->orderByRaw('CASE prioridad WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END', [TaskPriority::Alta->value, TaskPriority::Normal->value])
             ->orderByRaw('CASE WHEN fecha_limite IS NULL THEN 1 ELSE 0 END')
             ->orderBy('fecha_limite')
@@ -134,31 +135,33 @@ class Task extends Model
         return $query->whereNotIn('estado', TaskStatus::closedValues());
     }
 
+    /** Vence al terminar su día: la que vence hoy todavía no está vencida. */
     public function scopeOverdue(Builder $query, ?Carbon $at = null): Builder
     {
         return $query
             ->active()
             ->whereNotNull('fecha_limite')
-            ->where('fecha_limite', '<', UtcDateTime::toStorage($at ?? now()));
+            ->where('fecha_limite', '<', LocalDate::toStorage($at ?? now()));
     }
 
+    /** Desde el día de `$start` hasta el anterior al de `$end`. */
     public function scopeDueBetween(Builder $query, Carbon $start, Carbon $end): Builder
     {
         return $query
             ->active()
             ->whereNotNull('fecha_limite')
-            ->where('fecha_limite', '>=', UtcDateTime::toStorage($start))
-            ->where('fecha_limite', '<', UtcDateTime::toStorage($end));
+            ->where('fecha_limite', '>=', LocalDate::toStorage($start))
+            ->where('fecha_limite', '<', LocalDate::toStorage($end));
     }
 
-    /** Tareas que llevan esperando a algo o alguien más de N días (por defecto, `tasks.waiting_alert_after_days`). */
+    /** Tareas que llevan esperando a algo o alguien N días o más (por defecto, `tasks.waiting_alert_after_days`). */
     public function scopeWaitingTooLong(Builder $query, ?Carbon $at = null): Builder
     {
         $days = max(1, (int) config('tasks.waiting_alert_after_days', 3));
 
         return $query
             ->where('estado', TaskStatus::Esperando->value)
-            ->where('esperando_desde', '<=', UtcDateTime::toStorage(($at ?? now())->copy()->subDays($days)));
+            ->where('esperando_desde', '<=', LocalDate::toStorage(($at ?? now())->copy()->subDays($days)));
     }
 
     public function organization(): BelongsTo
@@ -174,7 +177,7 @@ class Task extends Model
     public function isOverdue(?Carbon $now = null): bool
     {
         return $this->fecha_limite !== null
-            && $this->fecha_limite->isBefore($now ?? now())
+            && LocalDate::toStorage($this->fecha_limite) < LocalDate::toStorage($now ?? now())
             && ! $this->estado?->isClosed();
     }
 

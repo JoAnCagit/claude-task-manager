@@ -30,7 +30,7 @@ $S resolver <código> "<solución>" ["<causa>"]    # estado «resuelta» + causa
 $S asignar-carpeta <id_proyecto> <carpeta>   # escribe projects.carpeta (solo con confirmación)
 ```
 
-El script funciona igual con el Gestor de tareas en este equipo (modo local: lee su MySQL y escribe tablas) que en un servidor compartido por el equipo (modo remoto: usa su API con el acceso personal del usuario y escribe JSON). Los comandos y los códigos de salida son los mismos; el modo queda fijado al instalar la skill.
+El script funciona igual con el Gestor de tareas en este equipo (modo local: usa sus comandos de artisan) que en un servidor compartido por el equipo (modo remoto: usa su API con el acceso personal del usuario). Los comandos, la salida (JSON) y los códigos de salida son los mismos; el modo queda fijado al instalar la skill.
 
 "Abiertas" = estado `pendiente`, `en curso` o `esperando` (las `resuelta`/`implementada` ya están cerradas).
 
@@ -116,6 +116,8 @@ Con el Gestor de tareas en un servidor (modo remoto):
 
 Con el Gestor de tareas en este equipo (modo local):
 
-- `mysql: command not found`: falta el cliente de MySQL en este equipo; díselo al usuario.
-- `mysql` no conecta: el servidor MySQL local puede estar parado o el `.env` del Gestor de tareas tiene otras credenciales; díselo al usuario.
-- Columna desconocida: el esquema del Gestor de tareas cambió. El original de esta skill está en el repositorio claude-task-manager (`resources/claude/skills/tareas-pendientes/`): ajústalo allí, revisando `database/migrations`, y reinstala con `php artisan tasks:install-skill` (en un servidor, repitiendo la instalación desde el panel). No edites solo la copia instalada, porque se sobrescribe al reinstalar.
+- «No encuentro PHP» o «No encuentro el Gestor de tareas»: cambió la versión de PHP o la carpeta de la aplicación. El usuario tiene que repetir `php artisan tasks:install-skill` en la aplicación.
+- `SQLSTATE[HY000] [2002]` u otro error de conexión: el servidor MySQL local puede estar parado o el `.env` del Gestor de tareas tiene otras credenciales; díselo al usuario.
+- Columna o tabla desconocida: faltan migraciones por ejecutar en el Gestor de tareas (`php artisan migrate`); díselo al usuario.
+- Comando de artisan desconocido: la copia instalada de la skill y la aplicación son de versiones distintas; hay que actualizar la aplicación y reinstalar.
+- Para cambiar la skill: el original de esta skill está en el repositorio claude-task-manager (`resources/claude/skills/tareas-pendientes/`): ajústalo allí y reinstala con `php artisan tasks:install-skill` (en un servidor, repitiendo la instalación desde el panel). No edites solo la copia instalada, porque se sobrescribe al reinstalar.

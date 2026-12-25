@@ -74,11 +74,15 @@ Con la aplicación en un servidor, el Claude Code de cada persona usa la API con
 
 `fecha_inicio` (solo fecha, hora local) es el día en que se pidió o se decidió hacer la tarea. Se elige en el formulario, por defecto hoy y nunca en el futuro; si no llega, `TaskObserver` pone hoy. De ella sale la antigüedad (`Task::ageDays()`): días hasta hoy, o hasta `resuelta_en` si ya está resuelta. Las tareas anteriores a este campo tomaron la fecha local de su `created_at`.
 
+## Fecha límite de `tasks`
+
+`fecha_limite` es solo un día, sin hora: se guarda tal cual y no depende de la zona horaria (`App\Casts\LocalDate`). La tarea vence al terminar ese día, así que la que vence hoy todavía no está vencida.
+
 ## Campos automáticos de `tasks`
 
 `TaskObserver` rellena estos campos; no se editan a mano:
 
-- `esperando_desde`: se fija al pasar a «esperando» y se borra, junto con `esperando_a`, al salir de ese estado. Si el estado es «esperando», `esperando_a` es obligatorio. `esperando_a` es texto largo y admite saltos de línea, para cuando se espera una lista de cosas (una por línea); donde se muestra en una sola línea, `Task::waitingForSummary()` la une con comas.
+- `esperando_desde` (solo fecha): se fija al pasar a «esperando» y se borra, junto con `esperando_a`, al salir de ese estado. Si el estado es «esperando», `esperando_a` es obligatorio. `esperando_a` es texto largo y admite saltos de línea, para cuando se espera una lista de cosas (una por línea); donde se muestra en una sola línea, `Task::waitingForSummary()` la une con comas.
 - `resuelta_en`: se fija al resolver la tarea (pasar a «resuelta» o directamente a «implementada») y se borra si se reabre. Pasar de «resuelta» a «implementada» lo conserva.
 - `implementada_en`: se fija al pasar a «implementada» y se borra al salir de ese estado.
 - `vencida_avisada_en`: la marca `tasks:notify-overdue` para avisar una sola vez de cada tarea vencida. Se borra si cambia `fecha_limite`.

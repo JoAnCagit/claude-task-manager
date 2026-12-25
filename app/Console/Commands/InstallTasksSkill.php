@@ -6,7 +6,6 @@ use App\Services\ClaudeSkills;
 use Illuminate\Console\Attributes\AsCommand;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
-use Symfony\Component\Process\ExecutableFinder;
 
 #[AsCommand(name: 'tasks:install-skill', description: 'Instala (o actualiza) en Claude Code las skills «tareas-pendientes» e «importar-tareas-reunion», apuntando a esta copia de la aplicación')]
 class InstallTasksSkill extends Command
@@ -39,10 +38,6 @@ class InstallTasksSkill extends Command
 
         $this->line('Apuntan a esta aplicación: '.base_path());
         $this->line('En Claude Code, desde cualquier proyecto: /tareas-pendientes o /importar-tareas-reunion');
-
-        if ((new ExecutableFinder)->find('mysql') === null) {
-            $this->warn('No encuentro el cliente «mysql» en este equipo: las skills lo necesitan para leer las tareas.');
-        }
 
         return self::SUCCESS;
     }

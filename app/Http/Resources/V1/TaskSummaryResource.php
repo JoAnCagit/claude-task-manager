@@ -29,7 +29,7 @@ class TaskSummaryResource extends JsonResource
             'estado' => $this->estado,
             'fecha_inicio' => $this->fecha_inicio?->format('Y-m-d'),
             'dias' => $this->ageDays(),
-            'fecha_limite' => $this->fecha_limite?->format(self::DATE_TIME),
+            'fecha_limite' => $this->fecha_limite?->format('Y-m-d'),
             'vencida' => $this->isOverdue(),
             'esperando_a' => $this->esperando_a,
             'tiene_descripcion' => filled($this->descripcion),

@@ -132,7 +132,7 @@ it('crea una tarea con las opciones indicadas', function (): void {
         ->estado->toBe(TaskStatus::Esperando)
         ->esperando_a->toBe('Cliente')
         ->descripcion->toBe('Origen: reunión')
-        ->and(Task::query()->sole()->fecha_limite->format('Y-m-d H:i'))->toBe('2026-12-31 18:00');
+        ->and(Task::query()->sole()->getRawOriginal('fecha_limite'))->toBe('2026-12-31');
 });
 
 it('acepta en esperando a una lista de varias líneas más larga que un texto corto', function (): void {

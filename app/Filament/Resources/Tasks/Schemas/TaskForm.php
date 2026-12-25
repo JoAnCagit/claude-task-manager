@@ -14,7 +14,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Carbon;
 
 class TaskForm
 {
@@ -117,16 +116,13 @@ class TaskForm
             ->required();
     }
 
-    /** Solo fecha: se guarda como fin de ese día (hora local), así vence al terminar el día. */
+    /** Solo fecha: la tarea vence al terminar ese día. */
     public static function dueDatePicker(): DatePicker
     {
         return DatePicker::make('fecha_limite')
             ->label('Fecha límite')
             // Campo nativo: se escribe con máscara (dd/mm/aaaa, saltando de segmento solo) o se elige en el calendario.
             ->native()
-            ->dehydrateStateUsing(fn (?string $state): ?string => $state
-                ? Carbon::parse($state, config('app.timezone'))->endOfDay()->toDateTimeString()
-                : null)
             ->nullable();
     }
 

@@ -41,7 +41,7 @@ it('guarda tipo, prioridad, fecha límite y descripción indicados', function ()
     $task = Task::query()->sole();
     expect($task->tipo)->toBe(TaskType::Mantenimiento)
         ->and($task->prioridad)->toBe(TaskPriority::Alta)
-        ->and($task->fecha_limite->format('Y-m-d H:i'))->toBe('2026-12-31 18:00')
+        ->and($task->getRawOriginal('fecha_limite'))->toBe('2026-12-31')
         ->and($task->descripcion)->toBe('Origen: reunión del 2026-12-09');
 });
 

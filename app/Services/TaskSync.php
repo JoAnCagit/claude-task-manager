@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Casts\LocalDate;
 use App\Casts\UtcDateTime;
 use App\Enums\ProjectStatus;
 use App\Enums\TaskPriority;
@@ -28,7 +29,8 @@ class TaskSync
 {
     public const FORMAT = 'gestor-tareas';
 
-    public const VERSION = 1;
+    /** 2: `fecha_limite` y `esperando_desde` son solo un día (en la 1, un instante en UTC). */
+    public const VERSION = 2;
 
     /** Límite de los campos `string` de la base de datos (255) y de los de texto largo, para no aceptar contenido desmedido. */
     public const MAX_STRING = 255;
@@ -85,9 +87,9 @@ class TaskSync
                     'fecha_inicio' => $task->fecha_inicio?->format('Y-m-d'),
                     'prioridad' => $task->prioridad?->value,
                     'estado' => $task->estado?->value,
-                    'fecha_limite' => $this->toIso($task->fecha_limite),
+                    'fecha_limite' => $task->fecha_limite?->format('Y-m-d'),
                     'esperando_a' => $task->esperando_a,
-                    'esperando_desde' => $this->toIso($task->esperando_desde),
+                    'esperando_desde' => $task->esperando_desde?->format('Y-m-d'),
                     'resuelta_en' => $this->toIso($task->resuelta_en),
                     'implementada_en' => $this->toIso($task->implementada_en),
                     'descripcion' => $task->descripcion,
@@ -380,12 +382,12 @@ class TaskSync
         return [
             'titulo' => $data['titulo'],
             'tipo' => $type,
-            'fecha_inicio' => $this->parseDate($data['fecha_inicio'] ?? null)?->format('Y-m-d') ?? now()->format('Y-m-d'),
+            'fecha_inicio' => $this->parseDay($data['fecha_inicio'] ?? null) ?? now()->format('Y-m-d'),
             'prioridad' => $priority,
             'estado' => $status,
-            'fecha_limite' => $this->parseDate($data['fecha_limite'] ?? null),
+            'fecha_limite' => $this->parseDay($data['fecha_limite'] ?? null),
             'esperando_a' => $data['esperando_a'] ?? null,
-            'esperando_desde' => $this->parseDate($data['esperando_desde'] ?? null),
+            'esperando_desde' => $this->parseDay($data['esperando_desde'] ?? null),
             'resuelta_en' => $this->parseDate($data['resuelta_en'] ?? null),
             'implementada_en' => $this->parseDate($data['implementada_en'] ?? null),
             'descripcion' => $data['descripcion'] ?? null,
@@ -437,6 +439,18 @@ class TaskSync
     protected function toIso(?Carbon $date): ?string
     {
         return $date?->copy()->utc()->format('Y-m-d\TH:i:s\Z');
+    }
+
+    /** Día del archivo. Si es solo una fecha no se convierte; los instantes de la versión 1, al día que eran aquí. */
+    protected function parseDay(mixed $value): ?string
+    {
+        if (is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts)) {
+            return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) ? $value : null;
+        }
+
+        $date = $this->parseDate($value);
+
+        return $date ? LocalDate::toStorage($date) : null;
     }
 
     protected function parseDate(mixed $value): ?Carbon

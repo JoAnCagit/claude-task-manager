@@ -21,7 +21,7 @@ $S buscar "<texto>"           # tareas de cualquier estado cuyo título o descri
 $S crear "<proyecto>" "<título>" [opciones]   # ESCRIBE: crea una tarea
 ```
 
-Opciones de `crear`: `--tipo=` (funcionalidad, correccion, refactorizacion, rendimiento, estilo, pruebas, documentacion, mantenimiento), `--prioridad=` (baja, normal, alta), `--estado=` (pendiente, en curso, esperando, resuelta, implementada), `--limite=` (fecha local, p. ej. `2026-12-12`), `--esperando-a=` (obligatorio con `--estado=esperando`), `--descripcion=` y `--dry-run` (simula sin escribir).
+Opciones de `crear`: `--tipo=` (funcionalidad, correccion, refactorizacion, rendimiento, estilo, pruebas, documentacion, mantenimiento), `--prioridad=` (baja, normal, alta), `--estado=` (pendiente, en curso, esperando, resuelta, implementada), `--limite=` (solo el día, p. ej. `2026-12-12`), `--esperando-a=` (obligatorio con `--estado=esperando`), `--descripcion=` y `--dry-run` (simula sin escribir).
 
 ## Flujo
 

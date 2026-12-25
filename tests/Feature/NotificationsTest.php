@@ -46,19 +46,19 @@ it('no envía resumen si no hay nada que avisar ni con --dry-run', function (): 
 
 it('avisa una sola vez de una tarea vencida y otra vez si cambia la fecha', function (): void {
     Notification::fake();
-    $task = ($this->make)(['fecha_limite' => now()->subHour()]);
+    $task = ($this->make)(['fecha_limite' => now()->subDay()]);
 
     $this->artisan('tasks:notify-overdue')->assertSuccessful();
     $this->artisan('tasks:notify-overdue')->assertSuccessful();
     Notification::assertSentToTimes($this->user, TaskOverdueNotification::class, 1);
 
-    $task->update(['fecha_limite' => now()->subMinutes(10)]);
+    $task->update(['fecha_limite' => now()->subDays(2)]);
     $this->artisan('tasks:notify-overdue')->assertSuccessful();
     Notification::assertSentToTimes($this->user, TaskOverdueNotification::class, 2);
 });
 
 it('la campanita nombra cada tarea vencida con un enlace a su detalle', function (): void {
-    $task = ($this->make)(['titulo' => 'Renovar <script>alert(1)</script> dominio', 'fecha_limite' => now()->subHour()]);
+    $task = ($this->make)(['titulo' => 'Renovar <script>alert(1)</script> dominio', 'fecha_limite' => now()->subDay()]);
 
     $body = (new TaskOverdueNotification($this->org, ['vencidas' => collect([$task->load('project')])]))
         ->toDatabase($this->user)['body'];
@@ -71,7 +71,7 @@ it('la campanita nombra cada tarea vencida con un enlace a su detalle', function
 });
 
 it('la campanita lista cinco tareas por apartado y resume el resto', function (): void {
-    $tasks = collect(range(1, 7))->map(fn (int $n) => ($this->make)(['titulo' => "Tarea {$n}", 'fecha_limite' => now()->subHour()])->load('project'));
+    $tasks = collect(range(1, 7))->map(fn (int $n) => ($this->make)(['titulo' => "Tarea {$n}", 'fecha_limite' => now()->subDay()])->load('project'));
 
     $body = (new TaskOverdueNotification($this->org, ['vencidas' => $tasks]))->toDatabase($this->user)['body'];
 
@@ -83,7 +83,7 @@ it('la campanita lista cinco tareas por apartado y resume el resto', function ()
 });
 
 it('el botón de la campanita abre la tarea cuando el aviso trae solo una', function (): void {
-    $task = ($this->make)(['fecha_limite' => now()->subHour()])->load('project');
+    $task = ($this->make)(['fecha_limite' => now()->subDay()])->load('project');
 
     $action = (new TaskOverdueNotification($this->org, ['vencidas' => collect([$task])]))
         ->toDatabase($this->user)['actions'][0];
@@ -94,8 +94,8 @@ it('el botón de la campanita abre la tarea cuando el aviso trae solo una', func
 
 it('el botón de la campanita abre la lista de vencidas cuando el aviso trae varias', function (): void {
     $tasks = collect([
-        ($this->make)(['fecha_limite' => now()->subHour()])->load('project'),
-        ($this->make)(['fecha_limite' => now()->subHours(2)])->load('project'),
+        ($this->make)(['fecha_limite' => now()->subDay()])->load('project'),
+        ($this->make)(['fecha_limite' => now()->subDays(2)])->load('project'),
     ]);
 
     $action = (new TaskOverdueNotification($this->org, ['vencidas' => $tasks]))

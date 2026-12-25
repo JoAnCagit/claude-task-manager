@@ -57,6 +57,7 @@ Revisa mis tareas pendientes
 Prepara el plan de las tareas
 Revisa las tareas pendientes de Tienda online
 Enséñame todas las tareas del gestor
+Resuelve la tarea #12
 ```
 
 Por defecto trabaja con las tareas del proyecto del repositorio en el que estás. Si nombras otro proyecto, lista las suyas, y si pides «todas», las agrupa por proyecto (aunque solo puede investigar el código del repositorio actual). Claude solo la usa cuando se lo pides: nunca consulta el gestor por iniciativa propia.
@@ -93,9 +94,9 @@ Solo necesita `bash` y `curl`: la skill lee y escribe las tareas a través de la
 
 #### En tu propio equipo
 
-La skill consulta directamente la base de datos MySQL de esta aplicación, así que necesita `bash` y el cliente `mysql` en el equipo donde trabajas con Claude Code.
+La skill usa los comandos de artisan de esta aplicación, así que solo necesita `bash` y el PHP con el que la instalas.
 
-1. **Instálala** desde la carpeta de esta aplicación (vuelve a ejecutarlo para actualizarla):
+1. **Instálala** desde la carpeta de esta aplicación (vuelve a ejecutarlo para actualizarla o si cambias de versión de PHP):
 
    ```bash
    php artisan tasks:install-skill
@@ -119,7 +120,8 @@ El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](
 
 - PHP 8.3 o superior y Composer
 - MySQL 8 o MariaDB
-- `bash` y el cliente `mysql`, para la skill de Claude Code en local (en Windows, `bash` lo pone Git Bash). Con la aplicación en un servidor, a cada persona le bastan `bash` y `curl`
+- Los clientes `mysql` y `mysqldump`, para las copias de seguridad
+- `bash`, para la skill de Claude Code en local (en Windows, lo pone Git Bash). Con la aplicación en un servidor, a cada persona le bastan `bash` y `curl`
 
 Funciona en Linux, macOS y Windows. Los pasos de Windows que cambian están en [Instalación en Windows](#instalación-en-windows).
 
@@ -172,7 +174,7 @@ Los comandos de arriba son los mismos en PowerShell. Solo cambia cómo se prepar
 
    Cierra y vuelve a abrir la terminal después. También sirven [Laravel Herd](https://herd.laravel.com/windows) o Laragon, si ya los usas.
 
-2. **MySQL:** instala [MySQL Community Server](https://dev.mysql.com/downloads/installer/) y añade su carpeta `bin` al `PATH` de Windows (por ejemplo `C:\Program Files\MySQL\MySQL Server 8.4\bin`). Así `mysql` y `mysqldump` funcionan desde cualquier terminal: la skill usa `mysql` y las copias de seguridad usan `mysqldump`. Compruébalo con `mysql --version`.
+2. **MySQL:** instala [MySQL Community Server](https://dev.mysql.com/downloads/installer/) y añade su carpeta `bin` al `PATH` de Windows (por ejemplo `C:\Program Files\MySQL\MySQL Server 8.4\bin`). Así `mysql` y `mysqldump` funcionan desde cualquier terminal: los usan las copias de seguridad. Compruébalo con `mysql --version`.
 
 3. **Instalación:** sigue los pasos de arriba en PowerShell. `php artisan storage:link` no necesita permisos de administrador: en Windows crea un enlace de tipo *junction*.
 
@@ -197,7 +199,7 @@ Las variables están en [`.env.example`](.env.example). Las más importantes:
 | `MAIL_*` | Envío de correo (con `log` solo se escribe en el log) | `log` |
 | `BACKUP_PATH`, `BACKUP_KEEP_DAYS`, `BACKUP_TIME` | Copias de seguridad | `storage/app/private/backups`, `14`, `02:00` |
 
-Las fechas se guardan en UTC y se muestran en la zona horaria de `APP_TIMEZONE` (por ejemplo `Europe/Madrid` o `America/Mexico_City`). Las horas del resumen y de las copias se interpretan en esa zona.
+La fecha de inicio, la fecha límite y «esperando desde» son solo un día, sin hora, y no cambian con la zona horaria. Las demás fechas se guardan en UTC y se muestran en la zona horaria de `APP_TIMEZONE` (por ejemplo `Europe/Madrid` o `America/Mexico_City`). Las horas del resumen y de las copias se interpretan en esa zona.
 
 ## Avisos
 
