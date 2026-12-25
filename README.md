@@ -225,6 +225,12 @@ Por defecto, dentro de la carpeta de la aplicación, en `storage/app/private/bac
 - **Guarda una copia fuera del equipo.** Si las copias están en el mismo disco que la base de datos, no te protegen si se estropea el disco. Llévalas de vez en cuando a otro disco o a la nube.
 - **Guarda también el archivo `.env`.** No va en las copias, y su `APP_KEY` hace falta para leer los datos cifrados.
 
+**Permisos en Linux y macOS:** las copias las pueden leer su dueño y el grupo de la carpeta, y nadie más. Si el programador y el servidor web usan usuarios distintos, los dos necesitan acceso a la carpeta. Si se creó con una versión anterior y aparece «Permission denied», dáselo así (cambia `www-data` si tu servidor web usa otro usuario):
+
+```bash
+sudo setfacl -R -m u:$USER:rwX,u:www-data:rwX,m::rwX storage/app/private/backups
+```
+
 ### Hacer una copia
 
 **Automática:** cada día a las 2:00 en la zona horaria de `APP_TIMEZONE` (se cambia con `BACKUP_TIME`). Solo se hace si el programador está en marcha (`php artisan schedule:work`, o el servicio en producción). Al terminar borra las copias de más de 14 días (`BACKUP_KEEP_DAYS`), pero conserva siempre la más reciente.

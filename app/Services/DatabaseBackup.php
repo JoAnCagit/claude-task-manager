@@ -28,6 +28,15 @@ class DatabaseBackup
     /** Sufijo de las copias subidas desde otro equipo o instalación. */
     public const SUFFIX_UPLOADED = 'subida';
 
+    /**
+     * El grupo puede leer las copias y crear o borrar archivos en la carpeta: el programador (cron) y el servidor web
+     * pueden ser usuarios distintos. El resto de usuarios del equipo no tiene acceso.
+     */
+    private const FILE_MODE = 0640;
+
+    /** Con setgid (2), las copias heredan el grupo de la carpeta y no el de quien las crea. */
+    private const DIRECTORY_MODE = 02770;
+
     public function directory(): string
     {
         return rtrim((string) config('backup.path'), '/');
@@ -63,7 +72,7 @@ class DatabaseBackup
             throw $e;
         }
 
-        chmod($file, 0600);
+        chmod($file, self::FILE_MODE);
 
         return $file;
     }
@@ -139,7 +148,7 @@ class DatabaseBackup
             throw new RuntimeException('No se pudo guardar la copia en la carpeta de copias.');
         }
 
-        chmod($target, 0600);
+        chmod($target, self::FILE_MODE);
 
         try {
             $this->verify($target);
@@ -458,9 +467,16 @@ class DatabaseBackup
 
     private function ensureDirectory(): void
     {
-        if (! is_dir($this->directory()) && ! mkdir($this->directory(), 0700, true) && ! is_dir($this->directory())) {
+        if (is_dir($this->directory())) {
+            return;
+        }
+
+        if (! mkdir($this->directory(), 0770, true) && ! is_dir($this->directory())) {
             throw new RuntimeException("No se pudo crear la carpeta de copias: {$this->directory()}");
         }
+
+        // `mkdir` aplica la umask, que suele quitar la escritura al grupo. Una carpeta que ya existía no se toca.
+        @chmod($this->directory(), self::DIRECTORY_MODE);
     }
 
     private function gzipFile(string $source, string $target): void
