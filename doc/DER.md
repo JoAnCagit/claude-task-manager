@@ -1,16 +1,129 @@
 # Modelo de datos (DER)
 
-![Diagrama entidad-relación](der.png)
+```mermaid
+---
+title: Gestor de tareas — Diagrama Entidad-Relación
+---
+erDiagram
+    organizations ||--o{ projects : "tiene"
+    organizations ||--o{ tasks : "agrupa"
+    projects ||--o{ tasks : "contiene"
+    users ||--o{ notifications : "recibe"
+    users |o--o{ sessions : "inicia"
+    users ||--o{ api_tokens : "conecta"
 
-La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esquema, actualiza ese archivo y vuelve a generar `der.png`.
+    organizations {
+        bigint id PK
+        uuid uuid UK "null, identificador para sincronizar"
+        varchar nombre
+        varchar color "7, default #6366F1"
+        boolean activa "default true"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at "soft delete"
+    }
+
+    projects {
+        bigint id PK
+        uuid uuid UK "null, identificador para sincronizar"
+        varchar codigo UK "6, prefijo del identificador de sus tareas (GES)"
+        bigint organization_id FK "UK(id, organization_id)"
+        varchar nombre
+        varchar carpeta "null, index: carpeta del repositorio"
+        text descripcion "null"
+        varchar estado "activo | en pausa | cerrado"
+        int contador_tareas "default 0, ultimo numero de tarea entregado"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at "soft delete"
+    }
+
+    tasks {
+        bigint id PK
+        uuid uuid UK "null, identificador para sincronizar"
+        bigint organization_id FK "tenant"
+        bigint project_id FK "FK(project_id, organization_id)"
+        int numero "null, consecutivo dentro del proyecto, UK(project_id, numero)"
+        varchar titulo
+        varchar tipo "null | funcionalidad | correccion | refactorizacion | ..."
+        date fecha_inicio "dia en que se indico hacerla"
+        varchar prioridad "baja | normal | alta"
+        varchar estado "pendiente | en curso | esperando | resuelta | implementada"
+        date fecha_limite "null, vence al terminar el dia"
+        text esperando_a "null"
+        date esperando_desde "null"
+        timestamp resuelta_en "null"
+        timestamp implementada_en "null"
+        timestamp vencida_avisada_en "null"
+        text descripcion "null"
+        text causa "null"
+        text solucion "null"
+        json imagenes "null, rutas de las capturas"
+        timestamp created_at
+        timestamp updated_at
+        timestamp deleted_at "soft delete"
+    }
+
+    users {
+        bigint id PK
+        varchar name UK
+        varchar email UK
+        varchar password
+        boolean must_change_password "default false"
+        varchar remember_token "null"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    notifications {
+        uuid id PK
+        varchar type
+        varchar notifiable_type "polimórfica, sin FK"
+        bigint notifiable_id
+        text data
+        timestamp read_at "null"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    api_tokens {
+        bigint id PK
+        bigint user_id FK
+        varchar nombre "equipo desde el que se usa"
+        char token_hash UK "64, SHA-256 del token"
+        timestamp ultimo_uso_en "null"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    sessions {
+        varchar id PK
+        bigint user_id "null, index, sin FK"
+        varchar ip_address "null"
+        text user_agent "null"
+        longtext payload
+        int last_activity "index"
+    }
+```
+
+El diagrama está escrito en [Mermaid](https://mermaid.js.org) y GitHub lo dibuja al abrir este archivo.
+
+**Cómo leerlo:** `PK` es la clave primaria, `FK` una clave foránea y `UK` un valor único. Entre comillas van el tamaño, el valor por defecto y si admite `null`; lo que no lo indica es obligatorio, salvo `created_at`, `updated_at` y `deleted_at`, que también admiten `null`. `||--o{` significa «uno a ninguno o varios», y `|o--o{`, que el lado del uno es opcional (una sesión puede no tener usuario). El diagrama no incluye las tablas internas de Laravel.
 
 ## Tablas
 
-| Dominio | Tablas |
+| Tabla | Qué guarda |
 |---|---|
-| Negocio | `organizations`, `projects`, `tasks` |
-| Usuarios | `users`, `sessions`, `api_tokens` |
-| Infraestructura | `notifications`, `jobs`, `failed_jobs`, `cache`, `cache_locks` |
+| `organizations` | Empresas o clientes que separan el trabajo. `color` pinta la barra superior del panel; con `activa` a `false`, la organización y sus datos dejan de estar accesibles en el panel y en la API, sin borrarse |
+| `projects` | Proyectos de una organización |
+| `tasks` | Tareas de un proyecto |
+| `users` | Personas que entran en el panel |
+| `api_tokens` | Accesos del Claude Code de cada persona a la API |
+| `sessions` | Sesiones abiertas en el navegador |
+| `notifications` | Avisos de la campana del panel. `data` es el contenido en JSON y `read_at`, cuándo se leyó |
+| `jobs`, `failed_jobs` | Cola de Laravel: envíos pendientes y los que fallaron |
+| `cache`, `cache_locks` | Caché de Laravel y sus bloqueos |
+| `migrations` | Migraciones ya ejecutadas |
 
 ## Reglas del esquema
 
@@ -22,9 +135,18 @@ La fuente del diagrama está en [`der.mmd`](der.mmd) (Mermaid). Si cambia el esq
 - **Coherencia tarea-proyecto.** La FK compuesta `tasks(project_id, organization_id)` → `projects(id, organization_id)` impide en la base de datos que una tarea apunte a un proyecto de otra organización. Por eso `projects` tiene el índice único `(id, organization_id)`.
 - **Nombre de usuario único.** El inicio de sesión acepta el correo o el nombre de usuario, por eso `users.name` tiene índice único, igual que `users.email`.
 - **Notificaciones de un usuario.** `notifications` es polimórfica (`notifiable_type`, `notifiable_id`) y no tiene FK hacia `users`: al eliminar un usuario, el modelo `User` borra sus notificaciones.
-- **Borrado lógico.** `organizations`, `projects` y `tasks` usan `deleted_at`. El borrado físico se propaga en cascada: organización → proyectos → tareas.
+- **Borrado lógico.** `organizations`, `projects` y `tasks` usan `deleted_at`: el registro se oculta y se puede restaurar. No se propaga: al eliminar un proyecto, sus tareas conservan `deleted_at` a `null`. Un proyecto eliminado sigue ocupando su `codigo`.
+- **Borrado definitivo.** Se propaga en cascada por las claves foráneas: organización → proyectos → tareas, y usuario → `api_tokens`. Los usuarios no tienen borrado lógico.
+- **Sesiones sin FK.** `sessions.user_id` es solo un índice, como en la tabla estándar de Laravel.
+
+## Fechas y horas
+
+- **Instantes** (`timestamp`: `created_at`, `updated_at`, `resuelta_en`, `implementada_en`, `vencida_avisada_en`, `ultimo_uso_en`): se guardan en UTC y se convierten a `APP_TIMEZONE` al leerlos (`App\Casts\UtcDateTime`). La conexión también trabaja en UTC (`DB_TIMEZONE`).
+- **Días** (`date`: `fecha_inicio`, `fecha_limite`, `esperando_desde`): no tienen hora y no se convierten. «Hoy» es el día en `APP_TIMEZONE`.
 
 ## Campos con valores fijos (enums de PHP)
+
+En la base de datos son `varchar`, sin restricción: los valores los controlan los enums de `app/Enums`. Al escribir con SQL directo hay que respetarlos.
 
 | Campo | Valores | Por defecto |
 |---|---|---|
@@ -42,7 +164,8 @@ La página «Sincronizar tareas» (`TaskSync`) exporta e importa proyectos, con 
 - Se exporta por proyectos (los que se elijan) y, opcionalmente, solo lo modificado desde una fecha. Se importa siempre en la organización activa.
 - Un proyecto se busca primero en la organización activa, por `uuid` y si no por nombre (sin distinguir mayúsculas), y en ese caso adopta el `uuid` del archivo. Si solo existe en otra organización activa, no se importa y se avisa de en cuál está. Si no existe en ninguna, se crea en la activa. Las tareas se reconocen solo por `uuid`.
 - Si no existe, se crea. Si existe, se actualiza solo cuando el `updated_at` del archivo es posterior al local. Nunca se borra ni se restaura nada eliminado en la instalación que importa.
-- Al importar se conservan `created_at` y `updated_at` del archivo, y no se ejecuta `TaskObserver`: los campos automáticos vienen ya calculados del origen. `vencida_avisada_en` y `imagenes` no viajan en el archivo.
+- Un proyecto o una tarea que esté eliminado aquí se omite y se avisa. `carpeta` solo se toma del archivo al crear el proyecto, porque puede ser distinta en cada equipo.
+- Al importar se conservan `created_at` y `updated_at` del archivo, y no se ejecuta `TaskObserver`: los campos automáticos vienen ya calculados del origen. `vencida_avisada_en` y `imagenes` no viajan en el archivo; si la importación cambia `fecha_limite`, `vencida_avisada_en` se borra para poder avisar otra vez.
 
 ## Código de proyecto y número de tarea
 
@@ -78,6 +201,12 @@ Con la aplicación en un servidor, el Claude Code de cada persona usa la API con
 
 `fecha_limite` es solo un día, sin hora: se guarda tal cual y no depende de la zona horaria (`App\Casts\LocalDate`). La tarea vence al terminar ese día, así que la que vence hoy todavía no está vencida.
 
+## Descripción, causa, solución y capturas de `tasks`
+
+- `descripcion`: lo que se pide. Resolver la tarea no la modifica.
+- `causa` y `solucion`: qué provocaba el problema (opcional) y qué se hizo. Se rellenan al resolver y se ven en la sección «Resolución».
+- `imagenes`: lista JSON de rutas, por ejemplo `["tareas/abc.png"]`. Los archivos están en `storage/app/public/tareas`, no en la base de datos: hasta 5 por tarea, de 5 MB como máximo cada uno. Las copias de seguridad de la base de datos no los incluyen, y borrar una tarea definitivamente no borra sus archivos.
+
 ## Campos automáticos de `tasks`
 
 `TaskObserver` rellena estos campos; no se editan a mano:
@@ -96,3 +225,18 @@ Con la aplicación en un servidor, el Claude Code de cada persona usa la API con
 | `(organization_id, estado, resuelta_en)` | Columna «Resueltas» del tablero (últimos días) |
 | `(organization_id, estado, implementada_en)` | Columna «Implementadas» del tablero (últimos días) |
 | `(project_id, organization_id)` | FK compuesta y tareas por proyecto |
+| `(project_id, numero)`, único | Evita números repetidos en un proyecto y busca por código (`GES-12`) |
+| `uuid`, único | Reconocer la tarea al sincronizar |
+
+## Índices de otras tablas
+
+| Índice | Uso |
+|---|---|
+| `projects(codigo)`, único | Buscar un proyecto por su código |
+| `projects(id, organization_id)`, único | Lo necesita la FK compuesta de `tasks` |
+| `projects(carpeta)` | Encontrar el proyecto del repositorio donde se trabaja |
+| `projects(uuid)` y `organizations(uuid)`, únicos | Identificar el registro entre instalaciones |
+| `users(name)` y `users(email)`, únicos | Inicio de sesión con nombre o correo |
+| `api_tokens(token_hash)`, único | Autenticar cada petición a la API |
+| `notifications(notifiable_type, notifiable_id)` | Avisos de un usuario |
+| `sessions(user_id)` y `sessions(last_activity)` | Sesiones de un usuario y limpieza de las caducadas |
