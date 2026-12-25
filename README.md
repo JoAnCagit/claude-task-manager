@@ -118,7 +118,7 @@ El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](
 
 ## Requisitos
 
-- PHP 8.3 o superior y Composer
+- PHP 8.3 o superior y Composer. Es obligatorio: Laravel 13 y otras dependencias no se instalan con versiones anteriores (8.0, 8.1 u 8.2)
 - MySQL 8 o MariaDB
 - Los clientes `mysql` y `mysqldump`, para las copias de seguridad
 - `bash`, para la skill de Claude Code en local (en Windows, lo pone Git Bash). Con la aplicación en un servidor, a cada persona le bastan `bash` y `curl`
@@ -142,6 +142,7 @@ Crea el esquema, el administrador y unas organizaciones de ejemplo, y enlaza el 
 ```bash
 php artisan migrate --seed
 php artisan storage:link
+
 php artisan serve
 ```
 
@@ -162,44 +163,297 @@ php artisan schedule:work
 php artisan queue:work
 ```
 
+### Usar un virtual host en lugar de `php artisan serve`
+
+Con un virtual host, Apache o Nginx sirve la aplicación en un dominio local, como `http://tareas.test`, sin tener que dejar `php artisan serve` abierto. Haz primero la instalación de tu sistema, salvo ese comando, y sigue el apartado que te corresponda: [Linux](#virtual-host-en-linux) o [Windows](#virtual-host-en-windows). En macOS, usa Laravel Herd o Flock con los mismos comandos que en Windows.
+
+El virtual host solo sustituye a `php artisan serve`: los avisos y las copias siguen necesitando `schedule:work` y `queue:work`. Mantén `APP_ENV=local`: con `production`, la aplicación genera todos sus enlaces con HTTPS.
+
+#### Virtual host en Linux
+
+Estos pasos son para Debian y Ubuntu, con PHP-FPM 8.3; cambia `/ruta/a/claude-task-manager` por la carpeta real y ajusta la versión de PHP si usas otra.
+
+1. **Apunta el dominio a tu equipo** en `/etc/hosts`:
+
+   ```text
+   127.0.0.1   tareas.test
+   ```
+
+2. **Crea el virtual host.** La raíz tiene que ser la carpeta `public`, no la del proyecto: así no se puede acceder a `.env` desde el navegador.
+
+   **Apache**, en `/etc/apache2/sites-available/tareas.conf`:
+
+   ```apache
+   <VirtualHost *:80>
+       ServerName tareas.test
+       DocumentRoot /ruta/a/claude-task-manager/public
+
+       <Directory /ruta/a/claude-task-manager/public>
+           Options FollowSymLinks
+           AllowOverride All
+           Require all granted
+       </Directory>
+
+       <FilesMatch "\.php$">
+           SetHandler "proxy:unix:/run/php/php8.3-fpm.sock|fcgi://localhost"
+       </FilesMatch>
+   </VirtualHost>
+   ```
+
+   ```bash
+   sudo a2enmod rewrite proxy_fcgi
+   sudo a2ensite tareas
+   sudo apache2ctl configtest && sudo systemctl restart apache2
+   ```
+
+   **Nginx**, en `/etc/nginx/sites-available/tareas`:
+
+   ```nginx
+   server {
+       listen 80;
+       server_name tareas.test;
+       root /ruta/a/claude-task-manager/public;
+       index index.php;
+       client_max_body_size 30M;
+
+       location / {
+           try_files $uri $uri/ /index.php?$query_string;
+       }
+
+       location ~ \.php$ {
+           include fastcgi_params;
+           fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+           fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+       }
+
+       location ~ /\.(?!well-known).* {
+           deny all;
+       }
+   }
+   ```
+
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/tareas /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+3. **Da permiso de escritura al servidor web** (`www-data`) en las dos carpetas donde escribe la aplicación. `setfacl` viene en el paquete `acl`:
+
+   ```bash
+   cd /ruta/a/claude-task-manager
+   sudo setfacl -R -m u:www-data:rwX,u:$USER:rwX storage bootstrap/cache
+   sudo setfacl -R -d -m u:www-data:rwX,u:$USER:rwX storage bootstrap/cache
+   ```
+
+   `www-data` también tiene que poder leer el resto del proyecto y entrar en todas las carpetas de la ruta. Si está dentro de tu carpeta personal y aparece un error 403, dale paso con `sudo setfacl -m u:www-data:x /home/tu-usuario`.
+
+4. **Cambia la dirección en `.env`** y limpia la configuración guardada. Si no coincide con el dominio, las capturas de las tareas no se verán:
+
+   ```dotenv
+   APP_URL=http://tareas.test
+   ```
+
+   ```bash
+   php artisan config:clear
+   ```
+
+Abre `http://tareas.test`. Ejecuta el programador y la cola con el usuario del servidor web, para que el panel pueda abrir las copias que se crean:
+
+```bash
+sudo -u www-data php artisan schedule:work
+sudo -u www-data php artisan queue:work
+```
+
+Para que arranquen solos, conviértelos en [servicios de systemd](doc/DESPLIEGUE.md#5-cola-y-programador-como-servicios).
+
+#### Virtual host en Windows
+
+Lo más sencillo es una herramienta que ya trae el servidor web y crea el dominio `.test` por ti. Usa solo una a la vez, porque todas necesitan los puertos 80 y 443.
+
+| Herramienta | Licencia | MySQL |
+| --- | --- | --- |
+| [Laravel Herd](https://herd.laravel.com/windows) | Gratuita, con versión Pro de pago | Solo en Pro; con la gratuita, instálalo aparte |
+| [Flock](https://flockphp.com) | Gratuita y de código abierto | Incluido, se instala desde Flock |
+| [Laragon](https://laragon.org) | De pago desde la versión 7 | Incluido |
+
+**Con Laravel Herd**, desde PowerShell:
+
+```powershell
+cd C:\ruta\a\claude-task-manager
+herd link tareas
+```
+
+Si la versión de PHP activa es anterior a la 8.3, cámbiala con `herd use 8.4`.
+
+**Con Flock**, desde PowerShell:
+
+```powershell
+cd C:\ruta\a\claude-task-manager
+flock link tareas
+flock services install mysql 8.4
+flock services create-db mysql claude_task_manager
+```
+
+Las dos últimas líneas instalan MySQL y crean la base de datos; sáltalas si ya tienes MySQL. Su usuario es `root`, sin contraseña: `DB_USERNAME=root` y `DB_PASSWORD=` en `.env`. Flock no indica que añada `mysqldump` al `PATH`, así que sigue el paso 3 de [Instalación en Windows](#instalación-en-windows) para que funcionen las copias.
+
+**Con Laragon:**
+
+1. Pon el proyecto en `C:\laragon\www\tareas`: el nombre de la carpeta es el del dominio.
+2. En *Menu → PHP → Version*, elige PHP 8.3 o superior. Si no aparece, descomprime esa versión en `C:\laragon\bin\php`.
+3. Pulsa *Start All*, o *Reload* si ya estaba en marcha. Laragon crea `http://tareas.test`.
+4. Si ves una lista de archivos en vez del panel, el dominio no apunta a `public`. Abre `C:\laragon\etc\apache2\sites-enabled\auto.tareas.test.conf`, añade `/public` a la ruta de `DocumentRoot` y a la de `<Directory>`, quita `auto.` del nombre del archivo para que Laragon no lo sobrescriba y pulsa *Reload*.
+
+**Con un Apache propio** (por ejemplo, el de XAMPP, siempre que su PHP sea 8.3 o superior):
+
+1. Abre el Bloc de notas **como administrador** y añade esta línea a `C:\Windows\System32\drivers\etc\hosts`:
+
+   ```text
+   127.0.0.1   tareas.test
+   ```
+
+2. Añade el virtual host al final de `C:\xampp\apache\conf\extra\httpd-vhosts.conf`. Las rutas se escriben con `/`:
+
+   ```apache
+   <VirtualHost *:80>
+       ServerName tareas.test
+       DocumentRoot "C:/ruta/a/claude-task-manager/public"
+
+       <Directory "C:/ruta/a/claude-task-manager/public">
+           Options FollowSymLinks
+           AllowOverride All
+           Require all granted
+       </Directory>
+   </VirtualHost>
+   ```
+
+3. Comprueba que en `C:\xampp\apache\conf\httpd.conf` no tienen `#` delante la línea de `mod_rewrite.so` ni la que incluye `httpd-vhosts.conf`, y reinicia Apache.
+
+**En todos los casos**, para terminar, cambia la dirección en `.env`, ejecuta `php artisan config:clear` y abre `http://tareas.test`:
+
+```dotenv
+APP_URL=http://tareas.test
+```
+
+En Windows no hacen falta los permisos de `setfacl`. Si activas HTTPS (`herd secure` o `flock secure`), pon `https://` en `APP_URL`.
+
 ### Instalación en Windows
 
-Los comandos de arriba son los mismos en PowerShell. Solo cambia cómo se preparan PHP, MySQL y la skill:
+Todos los comandos son para PowerShell.
 
-1. **PHP y Composer:** instálalos con el instalador oficial de Laravel, desde PowerShell:
+1. **Git:** instala [Git for Windows](https://git-scm.com/downloads/win). Hace falta para descargar el proyecto y trae Git Bash, con el que se ejecuta la skill de Claude Code.
+
+2. **PHP y Composer:** si vas a usar Herd, Flock o Laragon, instala esa herramienta y pasa al punto siguiente, porque ya los incluye. Si no, usa el instalador oficial de Laravel:
 
    ```powershell
    Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
    ```
 
-   Cierra y vuelve a abrir la terminal después. También sirven [Laravel Herd](https://herd.laravel.com/windows) o Laragon, si ya los usas.
+   Cierra y vuelve a abrir la terminal, y comprueba la instalación:
 
-2. **MySQL:** instala [MySQL Community Server](https://dev.mysql.com/downloads/installer/) y añade su carpeta `bin` al `PATH` de Windows (por ejemplo `C:\Program Files\MySQL\MySQL Server 8.4\bin`). Así `mysql` y `mysqldump` funcionan desde cualquier terminal: los usan las copias de seguridad. Compruébalo con `mysql --version`.
+   ```powershell
+   php -v          # 8.3 o superior
+   composer -V
+   php -m          # tienen que salir intl, zip, fileinfo, mbstring, openssl y pdo_mysql
+   php --ini       # dice qué php.ini se está usando
+   ```
 
-3. **Instalación:** sigue los pasos de arriba en PowerShell. `php artisan storage:link` no necesita permisos de administrador: en Windows crea un enlace de tipo *junction*.
+   Si falta alguna extensión, quita el `;` de su línea en `php.ini` (por ejemplo `;extension=intl`). En ese mismo archivo, sube `upload_max_filesize` y `post_max_size` a `30M`: el valor habitual de PHP es de 2 MB por archivo y las capturas pueden ocupar hasta 5 MB. Reinicia después el servidor web o `php artisan serve`.
 
-4. **Skill de Claude Code:** Claude Code en Windows necesita [Git for Windows](https://git-scm.com/downloads/win), que trae Git Bash, y la skill se ejecuta con él. Instálala desde PowerShell con `php artisan tasks:install-skill`: se copia en `%USERPROFILE%\.claude\skills\tareas-pendientes`. El resto funciona igual.
+3. **MySQL:** si no lo trae tu herramienta, descarga el MSI de [MySQL Community Server](https://dev.mysql.com/downloads/mysql/) 8.4. Al terminar, ejecuta MySQL Configurator, que crea el servicio de Windows y te pide la contraseña de `root`. Si el servidor no arranca, instala [Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist).
 
-5. **Avisos y copias:** deja abiertas dos terminales con `php artisan schedule:work` y `php artisan queue:work`. La [guía de despliegue](doc/DESPLIEGUE.md) es para servidores Linux.
+   Las copias de seguridad necesitan `mysql` y `mysqldump` en el `PATH`:
 
-Si prefieres, también puedes usar [WSL](https://learn.microsoft.com/windows/wsl/install) y seguir los pasos de Linux.
+   1. Localiza la carpeta `bin` de MySQL. Con el MSI es `C:\Program Files\MySQL\MySQL Server 8.4\bin`. Si no la encuentras, con MySQL en marcha ejecuta `(Get-Process mysqld).Path` (puede hacer falta una terminal de administrador).
+   2. Busca «variables de entorno» en el menú Inicio, edita `Path` y añade esa carpeta.
+   3. Abre una terminal nueva, reinicia también Herd, Flock, Laragon o Apache si los usas, y comprueba `mysql --version` y `mysqldump --version`.
+
+4. **Aplicación:** descárgala y prepara el `.env`:
+
+   ```powershell
+   git clone https://github.com/JoAnCagit/claude-task-manager.git
+   cd claude-task-manager
+   composer install
+   Copy-Item .env.example .env
+   php artisan key:generate
+   ```
+
+   Crea la base de datos (salvo que ya lo hayas hecho con Flock). Si `root` no tiene contraseña, pulsa Intro cuando la pida:
+
+   ```powershell
+   mysql -u root -p -e "CREATE DATABASE claude_task_manager CHARACTER SET utf8mb4"
+   ```
+
+   Abre `.env` con `notepad .env`, rellena `DB_USERNAME` y `DB_PASSWORD`, y termina:
+
+   ```powershell
+   php artisan migrate --seed
+   php artisan storage:link
+   php artisan serve
+   ```
+
+   `storage:link` no necesita permisos de administrador: en Windows crea un enlace de tipo *junction*. Abre `http://localhost:8000` y entra con el [administrador inicial](#instalación). Para usar un dominio `.test`, sustituye `php artisan serve` por un [virtual host](#virtual-host-en-windows).
+
+5. **Skill de Claude Code:** instálala con `php artisan tasks:install-skill`. Se copia en `%USERPROFILE%\.claude\skills\tareas-pendientes`. Repítelo si cambias de versión de PHP o mueves la carpeta de la aplicación.
+
+6. **Avisos y copias:** deja abiertas dos terminales, una con `php artisan schedule:work` y otra con `php artisan queue:work`. Para que arranquen solas al iniciar sesión, pulsa `Win+R`, escribe `shell:startup` y crea en esa carpeta el archivo `gestor-de-tareas.bat`:
+
+   ```bat
+   @echo off
+   cd /d "C:\ruta\a\claude-task-manager"
+   start "Programador" /min cmd /k php artisan schedule:work
+   start "Cola" /min cmd /k php artisan queue:work
+   ```
+
+   La copia diaria solo se hace si el equipo está encendido a esa hora: cambia `BACKUP_TIME` si a las 2:00 suele estar apagado. Comprueba que las copias funcionan con `php artisan backup:run`.
+
+Si prefieres, también puedes usar [WSL](https://learn.microsoft.com/windows/wsl/install) y seguir los pasos de Linux. La [guía de despliegue](doc/DESPLIEGUE.md) es para servidores Linux.
 
 ## Configuración
 
-Las variables están en [`.env.example`](.env.example). Las más importantes:
+La configuración está en el archivo `.env`, que se crea a partir de [`.env.example`](.env.example). Estas son las variables que puede interesarte cambiar; el resto puede quedarse como está.
 
-| Variable | Para qué | Por defecto |
+Después de cambiar algo, ejecuta `php artisan config:clear` y reinicia `schedule:work` y `queue:work`, que siguen con los valores anteriores hasta que se reinician.
+
+### Aplicación
+
+| Variable | Para qué sirve | En `.env.example` |
 | --- | --- | --- |
-| `APP_NAME` | Nombre que se muestra en el panel y en el navegador | `Gestor de tareas` |
-| `APP_TIMEZONE` | Zona horaria en la que se muestran las fechas y se programan los avisos | `UTC` |
-| `TASK_DIGEST_TIME` | Hora del resumen diario | `08:00` |
-| `TASK_DIGEST_UPCOMING_DAYS` | Días hacia delante que incluye el resumen | `3` |
-| `TASK_WAITING_ALERT_AFTER_DAYS` | Días esperando a partir de los que se avisa | `3` |
-| `TASK_NOTIFICATION_CHANNELS` | Canales de aviso | `mail,database` |
-| `MAIL_*` | Envío de correo (con `log` solo se escribe en el log) | `log` |
-| `BACKUP_PATH`, `BACKUP_KEEP_DAYS`, `BACKUP_TIME` | Copias de seguridad | `storage/app/private/backups`, `14`, `02:00` |
+| `APP_NAME` | Nombre que se ve en el panel y en la pestaña del navegador. También es el remitente de los correos. | `Gestor de tareas` |
+| `APP_ENV` | Tipo de instalación: `local` en tu equipo o `production` en un servidor. Con `production`, todos los enlaces usan HTTPS. | `local` |
+| `APP_DEBUG` | Muestra el detalle técnico de los errores. En un servidor debe ser `false`, porque ese detalle puede revelar datos internos. | `true` |
+| `APP_KEY` | Clave con la que se cifran las sesiones y los datos protegidos. La crea `php artisan key:generate`. No la cambies después y guárdala en un lugar seguro: sin ella no se pueden leer los datos cifrados. | vacía |
+| `APP_URL` | Dirección en la que abres la aplicación. Se usa en las capturas de las tareas y en los enlaces de los correos, así que debe coincidir con la del navegador, incluido el puerto. | `http://localhost:8000` |
+| `APP_TIMEZONE` | Tu zona horaria, por ejemplo `Europe/Madrid` o `America/Mexico_City`. Decide qué día es «hoy» (y, por tanto, qué está vencido), cómo se muestran las horas y cuándo salen el resumen y las copias. | `UTC` |
 
-La fecha de inicio, la fecha límite y «esperando desde» son solo un día, sin hora, y no cambian con la zona horaria. Las demás fechas se guardan en UTC y se muestran en la zona horaria de `APP_TIMEZONE` (por ejemplo `Europe/Madrid` o `America/Mexico_City`). Las horas del resumen y de las copias se interpretan en esa zona.
+La fecha de inicio, la fecha límite y «esperando desde» son solo un día, sin hora, y no cambian con la zona horaria. Las demás fechas se guardan en UTC y se convierten a `APP_TIMEZONE` al mostrarlas. No cambies `DB_TIMEZONE`: debe seguir en UTC para que esa conversión sea correcta.
+
+### Base de datos
+
+| Variable | Para qué sirve | En `.env.example` |
+| --- | --- | --- |
+| `DB_HOST`, `DB_PORT` | Equipo y puerto en los que escucha MySQL. | `127.0.0.1`, `3306` |
+| `DB_DATABASE` | Nombre de la base de datos. Tienes que crearla antes de instalar. | `claude_task_manager` |
+| `DB_USERNAME`, `DB_PASSWORD` | Usuario y contraseña de MySQL. Los usan la aplicación y las copias de seguridad. | vacías |
+
+### Avisos y correo
+
+| Variable | Para qué sirve | En `.env.example` |
+| --- | --- | --- |
+| `TASK_DIGEST_TIME` | Hora a la que se envía el resumen diario, en formato de 24 horas y en la zona de `APP_TIMEZONE`. | `08:00` |
+| `TASK_DIGEST_UPCOMING_DAYS` | Cuántos días hacia delante mira el apartado «Próximos días» del resumen. Con `7` verías lo que vence en la semana. | `3` |
+| `TASK_WAITING_ALERT_AFTER_DAYS` | Cuántos días puede estar una tarea en «Esperando» antes de incluirla en el resumen diario y destacarla en rojo en el panel. Sirve para acordarte de insistir. | `3` |
+| `TASK_NOTIFICATION_CHANNELS` | Por dónde llegan los avisos: `mail` (correo) y `database` (campana del panel), separados por comas. Para no recibir correos, deja solo `database`. | `mail,database` |
+| `MAIL_MAILER` | Cómo se envía el correo. Con `log` no se envía nada, solo se escribe en `storage/logs`; es útil para probar. Usa `smtp` para enviarlo de verdad. | `log` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Datos del servidor SMTP que te da tu proveedor de correo. Solo hacen falta con `MAIL_MAILER=smtp`. | de ejemplo |
+| `MAIL_FROM_ADDRESS` | Dirección que aparece como remitente. Muchos proveedores exigen que sea de tu cuenta o de tu dominio. | `hello@example.com` |
+
+### Copias de seguridad
+
+| Variable | Para qué sirve | En `.env.example` |
+| --- | --- | --- |
+| `BACKUP_PATH` | Carpeta en la que se guardan las copias. Conviene que esté en otro disco, para no perderlas junto con la base de datos. Vacía, se usa `storage/app/private/backups`. | vacía |
+| `BACKUP_KEEP_DAYS` | Días que se conserva cada copia antes de borrarla. La más reciente no se borra nunca. | `14` |
+| `BACKUP_TIME` | Hora de la copia diaria, en la zona de `APP_TIMEZONE`. Elige una a la que el equipo esté encendido. | `02:00` |
 
 ## Avisos
 
@@ -295,12 +549,38 @@ La guía de producción (Nginx con HTTPS, servicios systemd para la cola y el pr
 
 ## Desarrollo
 
+Esta sección es solo para quien quiera modificar el código de la aplicación; para usarla no hace falta. Antes de dar por terminado un cambio, ejecuta:
+
 ```bash
-php artisan test
-php vendor/bin/pint
+php artisan test        # pruebas automáticas: comprueban que nada se ha roto
+php vendor/bin/pint     # da al código PHP el formato del proyecto (modifica los archivos)
 ```
 
-Los estilos de las vistas personalizadas van en línea, porque el CSS compilado de Filament no incluye las clases de Tailwind que él no usa.
+Las pruebas usan una base de datos SQLite temporal en memoria, así que no tocan tus tareas. Necesitan la extensión `pdo_sqlite` de PHP.
+
+**Si cambias el diseño de una vista:** escribe los estilos en el propio HTML (`style="..."`) en lugar de usar clases de Tailwind. El panel carga el CSS ya compilado de Filament, que solo contiene las clases que usa Filament; cualquier otra clase de Tailwind no tendría ningún efecto.
+
+## Cómo contribuir
+
+Las propuestas de cambio se envían con un *pull request*. Nadie puede subir cambios directamente a `main`: el responsable del proyecto revisa cada propuesta y decide si la incorpora.
+
+1. Haz un *fork* del repositorio en GitHub (botón **Fork**) y descarga tu copia:
+
+   ```bash
+   git clone https://github.com/TU-USUARIO/claude-task-manager.git
+   cd claude-task-manager
+   ```
+
+2. Crea una rama para tu cambio:
+
+   ```bash
+   git switch -c mi-cambio
+   ```
+
+3. Haz el cambio y ejecuta las pruebas y el formato, como se explica en [Desarrollo](#desarrollo).
+4. Haz commit, sube la rama a tu *fork* con `git push -u origin mi-cambio` y abre un *pull request* hacia `main`. Explica qué cambia, por qué y cómo probarlo.
+
+Para un cambio grande, abre antes una [incidencia](https://github.com/JoAnCagit/claude-task-manager/issues) y coméntalo, así no trabajas en algo que quizá no encaje. No incluyas contraseñas, tokens ni tu archivo `.env`.
 
 ## Licencia
 
