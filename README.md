@@ -116,6 +116,16 @@ php artisan tasks:resolve <id> "Qué se hizo" --causa="Qué lo provocaba"
 
 El original de la skill está en [`resources/claude/skills/tareas-pendientes/`](resources/claude/skills/tareas-pendientes/): los cambios se hacen allí y se reinstala (en un servidor, cada persona repite el comando de instalación).
 
+### Tareas de una reunión
+
+La skill `importar-tareas-reunion` convierte en tareas el Doc con el checklist de una reunión, cuando ya lo has revisado. Se instala junto a la otra, tanto en un servidor como en tu propio equipo, y necesita el conector Claude Docs en Claude Code. Pídeselo así:
+
+```text
+/importar-tareas-reunion
+```
+
+Claude lee el Doc, lo compara con todas las tareas del proyecto y te enseña cuáles crearía, cuáles ya existen y cuáles parecen resueltas. No guarda nada hasta que lo confirmas, y nunca modifica el Doc.
+
 ## Requisitos
 
 - PHP 8.3 o superior y Composer. Es obligatorio: Laravel 13 y otras dependencias no se instalan con versiones anteriores (8.0, 8.1 u 8.2)
