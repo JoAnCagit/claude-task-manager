@@ -173,7 +173,8 @@ Cada proyecto tiene un `codigo` obligatorio y único (2 a 6 letras o números en
 
 - El número lo reserva `projects.contador_tareas`, que solo sube: aunque se borre una tarea, su número no se reutiliza. Lo asigna `TaskObserver` al crear la tarea.
 - Si no se indica código al crear un proyecto, se propone uno a partir de su nombre (`Gestor de tareas` → `GES`; si está tomado, `GES2`). Cambiar el código de un proyecto cambia el identificador de todas sus tareas.
-- En la sincronización, el `uuid` sigue siendo la clave. Un proyecto nuevo adopta el código del archivo si está libre (si no, se propone otro) y las tareas nuevas reciben el siguiente número local, porque otra instalación pudo dar el mismo número a otra tarea.
+- En la sincronización, el `uuid` sigue siendo la clave. Un proyecto nuevo adopta el código del archivo si está libre (si no, se propone otro) y las tareas nuevas conservan el número del archivo. Si aquí ya lo tiene otra tarea (aunque esté eliminada), reciben el siguiente libre y se avisa. `contador_tareas` sube al menos hasta el número más alto del archivo.
+- Las tareas que ya existen no cambian de número al importar, salvo que se active «Usar los códigos del archivo»: entonces el proyecto y sus tareas toman los códigos del archivo, y una tarea que solo existe aquí y ocupaba uno de esos números pasa al siguiente libre. No modifica `updated_at`.
 - La migración dio código a los proyectos existentes y numeró sus tareas por orden de creación.
 
 ## Carpeta del código de `projects`

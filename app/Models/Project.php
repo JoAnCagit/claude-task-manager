@@ -81,6 +81,12 @@ class Project extends Model
         });
     }
 
+    /** Sube el contador hasta `$number` si va por detrás, para no volver a entregar números que llegaron de otra instalación. */
+    public static function raiseTaskCounter(int $projectId, int $number): void
+    {
+        DB::table('projects')->where('id', $projectId)->where('contador_tareas', '<', $number)->update(['contador_tareas' => $number]);
+    }
+
     /**
      * Busca por código, id o nombre exacto y, si no hay ninguno, por coincidencia parcial única en el nombre.
      *

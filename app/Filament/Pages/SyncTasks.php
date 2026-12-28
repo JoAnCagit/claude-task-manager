@@ -10,6 +10,7 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -59,6 +60,7 @@ class SyncTasks extends Page
                 ->schema([
                     Text::make('Se importa siempre en la organización activa. Una tarea nueva se añade y una que ya existe se actualiza solo si la del archivo es más reciente (por ejemplo, al pasarla a resuelta o implementada). Nunca se borra nada.'),
                     Text::make('Si un proyecto del archivo no existe en la organización activa pero sí en otra, no se importa: se avisa para que lo importes desde la organización correcta. Si no existe en ninguna, se crea en la activa.'),
+                    Text::make('Las tareas nuevas conservan el código del archivo (p. ej. GES-12). Si aquí ya lo tiene otra tarea, reciben el siguiente número libre y se avisa.'),
                     Text::make('Las capturas de pantalla de las tareas no viajan en el archivo.'),
                 ]),
         ]);
@@ -114,13 +116,17 @@ class SyncTasks extends Page
                     ->required()
                     ->storeFiles(false)
                     ->maxSize(20480),
+                Toggle::make('usar_codigos')
+                    ->label('Usar los códigos del archivo')
+                    ->helperText('Actívalo si los códigos de las tareas no coinciden con los de quien exportó: cambia los de aquí por los del archivo. Las tareas que solo existen aquí pueden recibir otro número.')
+                    ->default(false),
             ])
             ->action(function (array $data, TaskSync $sync, Action $action): void {
                 /** @var TemporaryUploadedFile $upload */
                 $upload = $data['archivo'];
 
                 try {
-                    $result = $sync->importJson(Filament::getTenant(), (string) file_get_contents($upload->getRealPath()));
+                    $result = $sync->importJson(Filament::getTenant(), (string) file_get_contents($upload->getRealPath()), (bool) ($data['usar_codigos'] ?? false));
                 } catch (InvalidArgumentException $e) {
                     Notification::make()->danger()->title('No se ha importado el archivo')->body($e->getMessage())->persistent()->send();
                     $action->halt();
@@ -140,9 +146,20 @@ class SyncTasks extends Page
                         $result['tasks_unchanged'],
                         $result['projects_created'],
                         $result['projects_updated'],
-                    ))
+                    ).($result['codes_changed'] > 0 ? " Códigos de tarea cambiados: {$result['codes_changed']}." : ''))
                     ->persistent()
                     ->send();
+
+                if ($result['codes_different'] > 0) {
+                    Notification::make()
+                        ->warning()
+                        ->title('Hay códigos que no coinciden')
+                        ->body("Tareas con un código distinto al del archivo: {$result['codes_different']}. ".(($data['usar_codigos'] ?? false)
+                            ? 'El código del proyecto ya lo usa otro proyecto de esta instalación.'
+                            : 'Para igualarlos, vuelve a importarlo con «Usar los códigos del archivo» activado.'))
+                        ->persistent()
+                        ->send();
+                }
 
                 if ($result['elsewhere'] !== []) {
                     Notification::make()

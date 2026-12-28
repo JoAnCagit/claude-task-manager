@@ -123,11 +123,12 @@ class TaskSync
     /**
      * Importa un archivo exportado a la organización indicada.
      *
-     * @return array{projects_created: int, projects_updated: int, tasks_created: int, tasks_updated: int, tasks_unchanged: int, elsewhere: list<array{project: string, organization: string}>, skipped: list<string>}
+     * @param  bool  $useFileCodes  Cambia también los códigos de lo que ya existe aquí para que sean los del archivo.
+     * @return array{projects_created: int, projects_updated: int, tasks_created: int, tasks_updated: int, tasks_unchanged: int, codes_changed: int, codes_different: int, elsewhere: list<array{project: string, organization: string}>, skipped: list<string>}
      *
      * @throws InvalidArgumentException si el archivo no es un export válido.
      */
-    public function importJson(Organization $organization, string $json): array
+    public function importJson(Organization $organization, string $json, bool $useFileCodes = false): array
     {
         try {
             $payload = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
@@ -135,16 +136,16 @@ class TaskSync
             throw new InvalidArgumentException('El archivo no es un JSON válido.');
         }
 
-        return $this->import($organization, is_array($payload) ? $payload : []);
+        return $this->import($organization, is_array($payload) ? $payload : [], $useFileCodes);
     }
 
     /**
      * Todo o nada: si falla algo grave, no se guarda nada.
      *
      * @param  array<string, mixed>  $payload
-     * @return array{projects_created: int, projects_updated: int, tasks_created: int, tasks_updated: int, tasks_unchanged: int, elsewhere: list<array{project: string, organization: string}>, skipped: list<string>}
+     * @return array{projects_created: int, projects_updated: int, tasks_created: int, tasks_updated: int, tasks_unchanged: int, codes_changed: int, codes_different: int, elsewhere: list<array{project: string, organization: string}>, skipped: list<string>}
      */
-    public function import(Organization $organization, array $payload): array
+    public function import(Organization $organization, array $payload, bool $useFileCodes = false): array
     {
         if (($payload['formato'] ?? null) !== self::FORMAT || ! is_array($payload['proyectos'] ?? null)) {
             throw new InvalidArgumentException('El archivo no es una exportación del Gestor de tareas.');
@@ -160,11 +161,13 @@ class TaskSync
             'tasks_created' => 0,
             'tasks_updated' => 0,
             'tasks_unchanged' => 0,
+            'codes_changed' => 0,
+            'codes_different' => 0,
             'elsewhere' => [],
             'skipped' => [],
         ];
 
-        DB::transaction(function () use ($organization, $payload, &$result): void {
+        DB::transaction(function () use ($organization, $payload, $useFileCodes, &$result): void {
             foreach ($payload['proyectos'] as $data) {
                 if (! is_array($data)) {
                     continue;
@@ -176,11 +179,21 @@ class TaskSync
                     continue;
                 }
 
-                foreach ((array) ($data['tareas'] ?? []) as $taskData) {
-                    if (is_array($taskData)) {
-                        $this->syncTask($organization, $project, $taskData, $result);
-                    }
+                $tasksData = array_filter((array) ($data['tareas'] ?? []), is_array(...));
+                $numbers = $this->fileNumbers($tasksData);
+
+                // Antes de crear nada, para que un número nuevo de aquí no ocupe el de otra tarea del archivo.
+                Project::raiseTaskCounter($project->id, max([0, ...$numbers]));
+
+                foreach ($tasksData as $taskData) {
+                    $this->syncTask($organization, $project, $taskData, $result);
                 }
+
+                if ($useFileCodes) {
+                    $this->adoptFileCodes($project, $data['codigo'] ?? null, $numbers, $result);
+                }
+
+                $result['codes_different'] += $this->countDifferentCodes($project, $data['codigo'] ?? null, $numbers);
             }
         });
 
@@ -285,6 +298,86 @@ class TaskSync
             : Project::suggestCode($nombre, Project::withTrashed()->pluck('codigo')->all());
     }
 
+    /**
+     * Números de las tareas del archivo, sacados de su código (GES-12 → 12). Si uno se repite, vale el primero.
+     *
+     * @param  array<array<string, mixed>>  $tasksData
+     * @return array<string, int> uuid => número
+     */
+    protected function fileNumbers(array $tasksData): array
+    {
+        $numbers = [];
+
+        foreach ($tasksData as $data) {
+            $number = $this->numberFromCode($data['codigo'] ?? null);
+
+            if ($number && $this->isUuid($data['uuid'] ?? null) && ! in_array($number, $numbers, true)) {
+                $numbers[$data['uuid']] ??= $number;
+            }
+        }
+
+        return $numbers;
+    }
+
+    /** Con un máximo de cifras, para que un archivo manipulado no dispare el contador del proyecto. */
+    protected function numberFromCode(mixed $code): ?int
+    {
+        return is_string($code) && preg_match('/^[A-Z][A-Z0-9]*-([1-9]\d{0,5})$/i', trim($code), $matches)
+            ? (int) $matches[1]
+            : null;
+    }
+
+    /**
+     * Pone a las tareas del proyecto los números del archivo. Si uno lo tiene aquí una tarea que no está en el archivo,
+     * esa tarea pasa al siguiente número libre. No toca `updated_at`: cambiar el código no es modificar la tarea.
+     *
+     * @param  array<string, int>  $numbers
+     * @param  array<string, mixed>  $result
+     */
+    protected function adoptFileCodes(Project $project, mixed $code, array $numbers, array &$result): void
+    {
+        $code = is_string($code) ? Str::upper(trim($code)) : '';
+
+        if ($code !== $project->codigo && $this->availableProjectCode($code, $project->nombre) === $code) {
+            DB::table('projects')->where('id', $project->id)->update(['codigo' => $code]);
+            $project->refresh();
+        }
+
+        $tasks = DB::table('tasks')->where('project_id', $project->id)->orderBy('id')->get(['id', 'uuid', 'numero']);
+        $moving = $tasks->filter(fn (object $task): bool => isset($numbers[$task->uuid]) && (int) $task->numero !== $numbers[$task->uuid]);
+        $wanted = $moving->map(fn (object $task): int => $numbers[$task->uuid])->all();
+        $displaced = $tasks->whereNotIn('id', $moving->pluck('id'))->filter(fn (object $task): bool => in_array((int) $task->numero, $wanted, true));
+
+        // Primero se liberan todos: dos tareas pueden intercambiarse el número y es único en el proyecto.
+        DB::table('tasks')->whereIn('id', $moving->concat($displaced)->pluck('id'))->update(['numero' => null]);
+
+        foreach ($moving as $task) {
+            DB::table('tasks')->where('id', $task->id)->update(['numero' => $numbers[$task->uuid]]);
+        }
+
+        foreach ($displaced as $task) {
+            DB::table('tasks')->where('id', $task->id)->update(['numero' => Project::reserveTaskNumber($project->id)]);
+        }
+
+        $result['codes_changed'] += $moving->count() + $displaced->count();
+    }
+
+    /**
+     * Tareas del archivo que aquí tienen otro código.
+     *
+     * @param  array<string, int>  $numbers
+     */
+    protected function countDifferentCodes(Project $project, mixed $code, array $numbers): int
+    {
+        $sameProjectCode = ! is_string($code) || Str::upper(trim($code)) === $project->codigo;
+
+        return Task::query()
+            ->where('project_id', $project->id)
+            ->get(['id', 'uuid', 'numero'])
+            ->filter(fn (Task $task): bool => isset($numbers[$task->uuid]) && (! $sameProjectCode || $task->numero !== $numbers[$task->uuid]))
+            ->count();
+    }
+
     /** @param  array<string, mixed>  $result */
     protected function reportElsewhere(Project $project, array &$result): void
     {
@@ -326,8 +419,7 @@ class TaskSync
         if (! $task) {
             $task = new Task([...$attributes, 'organization_id' => $organization->id, 'project_id' => $project->id]);
             $task->uuid = $data['uuid'];
-            // El número es local: otra instalación pudo dar el mismo a otra tarea del proyecto.
-            $task->assignNumberIfMissing();
+            $this->assignFileNumber($task, $data);
             $this->saveWithDates($task, $data);
             $result['tasks_created']++;
 
@@ -342,6 +434,11 @@ class TaskSync
 
         $task->fill([...$attributes, 'project_id' => $project->id]);
 
+        // Al cambiar de proyecto, el número que tenía puede ser de otra tarea.
+        if ($task->isDirty('project_id')) {
+            $this->assignFileNumber($task, $data);
+        }
+
         // Un plazo nuevo vuelve a permitir el aviso de «vencida».
         if ($task->isDirty('fecha_limite')) {
             $task->vencida_avisada_en = null;
@@ -349,6 +446,20 @@ class TaskSync
 
         $this->saveWithDates($task, $data);
         $result['tasks_updated']++;
+    }
+
+    /**
+     * Da a la tarea el número del archivo o, si aquí ya lo tiene otra (aunque esté eliminada), el siguiente del proyecto.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function assignFileNumber(Task $task, array $data): void
+    {
+        $number = $this->numberFromCode($data['codigo'] ?? null);
+        $taken = $number && Task::withTrashed()->where('project_id', $task->project_id)->where('numero', $number)->exists();
+
+        $task->numero = $taken ? null : $number;
+        $task->assignNumberIfMissing();
     }
 
     /**

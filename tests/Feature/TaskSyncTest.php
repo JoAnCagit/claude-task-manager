@@ -311,6 +311,23 @@ describe('página', function (): void {
         expect(Task::where('titulo', 'Viajera')->exists())->toBeTrue();
     });
 
+    it('iguala los códigos con los del archivo al activar la opción', function (): void {
+        $task = ($this->task)();
+        $json = app(TaskSync::class)->exportJson($this->org);
+        Task::whereKey($task->id)->update(['numero' => 9]);
+        $import = fn (bool $useFileCodes) => Livewire::test(SyncTasks::class)
+            ->callAction(TestAction::make('importar')->schemaComponent('acciones', schema: 'content'), [
+                'archivo' => UploadedFile::fake()->createWithContent('tareas.json', $json),
+                'usar_codigos' => $useFileCodes,
+            ]);
+
+        $import(false)->assertNotified('Hay códigos que no coinciden');
+        expect($task->fresh()->numero)->toBe(9);
+
+        $import(true)->assertNotified('Importación terminada');
+        expect($task->fresh()->numero)->toBe(1);
+    });
+
     it('avisa de los proyectos que pertenecen a otra organización', function (): void {
         ($this->task)();
         $json = app(TaskSync::class)->exportJson($this->org);

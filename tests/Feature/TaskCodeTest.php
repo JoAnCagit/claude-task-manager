@@ -89,7 +89,7 @@ it('crear tareas no modifica la fecha de actualización del proyecto', function 
     expect($project->fresh()->updated_at->equalTo($before))->toBeTrue();
 });
 
-it('al importar adopta el código libre del proyecto y numera las tareas con el siguiente número local', function (): void {
+it('al importar propone otro código de proyecto si el del archivo está tomado y conserva el número de las tareas', function (): void {
     $origin = makeProject($this->org, 'Alfa');
     makeTask($origin, 'Uno');
     makeTask($origin, 'Dos');
@@ -127,4 +127,74 @@ it('admite códigos de hasta 6 caracteres', function (): void {
     expect(preg_match(Project::CODE_PATTERN, 'ABCDEF'))->toBe(1)
         ->and(preg_match(Project::CODE_PATTERN, 'ABCDEFG'))->toBe(0)
         ->and(makeProject($this->org, 'Largo', 'ABC123')->codigo)->toBe('ABC123');
+});
+
+describe('códigos al sincronizar', function (): void {
+    beforeEach(function (): void {
+        $this->sync = app(TaskSync::class);
+        $this->project = makeProject($this->org, 'Alfa');
+        makeTask($this->project, 'Uno');
+        makeTask($this->project, 'Borrada')->delete();
+        makeTask($this->project, 'Tres');
+        makeTask($this->project, 'Cuatro');
+        $this->payload = $this->sync->export($this->org);
+
+        $this->codes = fn (): array => Task::query()->orderBy('titulo')->get()->mapWithKeys(fn (Task $task): array => [$task->titulo => $task->codigo])->all();
+        $this->wipe = function (): void {
+            Task::withTrashed()->forceDelete();
+            Project::withTrashed()->forceDelete();
+        };
+    });
+
+    it('conserva los códigos aunque en el origen haya tareas borradas y sigue numerando después del más alto', function (): void {
+        ($this->wipe)();
+
+        $result = $this->sync->import($this->org, $this->payload);
+
+        expect(($this->codes)())->toBe(['Cuatro' => 'ALF-4', 'Tres' => 'ALF-3', 'Uno' => 'ALF-1'])
+            ->and($result['codes_different'])->toBe(0)
+            ->and(makeTask(Project::sole(), 'Nueva')->codigo)->toBe('ALF-5');
+    });
+
+    it('da el siguiente número libre a la tarea nueva cuyo número ya está tomado y avisa', function (): void {
+        ($this->wipe)();
+        makeTask(makeProject($this->org, 'Alfa'), 'Local');
+
+        $result = $this->sync->import($this->org, $this->payload);
+
+        expect(($this->codes)())->toBe(['Cuatro' => 'ALF-4', 'Local' => 'ALF-1', 'Tres' => 'ALF-3', 'Uno' => 'ALF-5'])
+            ->and($result['codes_different'])->toBe(1);
+    });
+
+    it('solo cambia los códigos existentes por los del archivo si se pide', function (): void {
+        // Así quedaba al importar antes: numeradas de corrido, más una tarea creada aquí.
+        Task::onlyTrashed()->forceDelete();
+        Task::where('titulo', 'Tres')->update(['numero' => 2]);
+        Task::where('titulo', 'Cuatro')->update(['numero' => 3]);
+        $local = makeTask($this->project, 'Local');
+        Task::whereKey($local->id)->update(['numero' => 4]);
+        $this->project->update(['codigo' => 'OTRO']);
+        $updatedAt = Task::where('titulo', 'Tres')->sole()->getRawOriginal('updated_at');
+        $this->travel(2)->hours();
+
+        $result = $this->sync->import($this->org, $this->payload);
+
+        expect($result)->toMatchArray(['codes_changed' => 0, 'codes_different' => 3])
+            ->and(($this->codes)()['Tres'])->toBe('OTRO-2');
+
+        $result = $this->sync->import($this->org, $this->payload, useFileCodes: true);
+
+        expect($result)->toMatchArray(['codes_changed' => 3, 'codes_different' => 0])
+            ->and(($this->codes)())->toBe(['Cuatro' => 'ALF-4', 'Local' => 'ALF-6', 'Tres' => 'ALF-3', 'Uno' => 'ALF-1'])
+            ->and(Task::where('titulo', 'Tres')->sole()->getRawOriginal('updated_at'))->toBe($updatedAt);
+    });
+
+    it('numera por su cuenta las tareas cuyo código falta, se repite o no es válido', function (mixed $code): void {
+        ($this->wipe)();
+        $this->payload['proyectos'][0]['tareas'][1]['codigo'] = $code;
+
+        $this->sync->import($this->org, $this->payload);
+
+        expect(($this->codes)())->toBe(['Cuatro' => 'ALF-4', 'Tres' => 'ALF-5', 'Uno' => 'ALF-1']);
+    })->with(['falta' => null, 'repetido' => 'ALF-1', 'no es texto' => [['x']], 'desmedido' => 'ALF-99999999999']);
 });
