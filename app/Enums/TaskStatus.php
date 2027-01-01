@@ -11,6 +11,8 @@ enum TaskStatus: string
     case Resuelta = 'resuelta';
     /** Ya aplicada en producción. */
     case Implementada = 'implementada';
+    /** No se va a hacer: duplicada, fusionada con otra o descartada. */
+    case Cancelada = 'cancelada';
 
     public function label(): string
     {
@@ -20,6 +22,7 @@ enum TaskStatus: string
             self::Esperando => 'Esperando',
             self::Resuelta => 'Resuelta',
             self::Implementada => 'Implementada',
+            self::Cancelada => 'Cancelada',
         };
     }
 
@@ -31,10 +34,11 @@ enum TaskStatus: string
             self::Esperando => 'warning',
             self::Resuelta => 'success',
             self::Implementada => 'teal',
+            self::Cancelada => 'gray',
         };
     }
 
-    /** Resuelta o implementada: ya no cuenta como pendiente ni puede vencer. */
+    /** Resuelta, implementada o cancelada: ya no cuenta como pendiente ni puede vencer. */
     public function isClosed(): bool
     {
         return in_array($this, self::closed(), true);
@@ -43,7 +47,7 @@ enum TaskStatus: string
     /** @return list<self> */
     public static function closed(): array
     {
-        return [self::Resuelta, self::Implementada];
+        return [self::Resuelta, self::Implementada, self::Cancelada];
     }
 
     /** @return list<string> */

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Consulta las tareas de la BD del Gestor de tareas (claude-task-manager). Todo es solo lectura salvo «resolver», «crear» y «asignar-carpeta».
+# Consulta las tareas de la BD del Gestor de tareas (claude-task-manager). Todo es solo lectura salvo «resolver», «cancelar», «crear» y «asignar-carpeta».
 #
 # Las tareas se identifican por su código: prefijo del proyecto + número (GES-12). También valen los ids numéricos.
 #
@@ -7,10 +7,11 @@
 #   tareas.sh proyectos               Proyectos (con su carpeta) y número de tareas abiertas
 #   tareas.sh carpeta [nombre]        Tareas abiertas de los proyectos con esa carpeta (por defecto, la del repo actual)
 #   tareas.sh listar [proyecto]       Tareas abiertas (todas, o de un proyecto por código, nombre exacto o id)
-#   tareas.sh todas <proyecto>        TODAS las tareas de un proyecto (código, nombre exacto o id), también resueltas e implementadas
+#   tareas.sh todas <proyecto>        TODAS las tareas de un proyecto (código, nombre exacto o id), también resueltas, implementadas y canceladas
 #   tareas.sh buscar "<texto>"        Tareas (de cualquier estado) cuyo título o descripción contiene el texto
 #   tareas.sh ver <código>            Detalle completo de una tarea (descripción y rutas de capturas)
 #   tareas.sh resolver <código> "<solución>" ["<causa>"]    ESCRIBE: estado «resuelta» + causa y solución
+#   tareas.sh cancelar <código> "<motivo>"    ESCRIBE: estado «cancelada» + motivo (la tarea no se borra)
 #   tareas.sh crear <proyecto> "<título>" [opciones]    ESCRIBE: crea una tarea (opciones de tasks:create; --dry-run solo simula)
 #   tareas.sh asignar-carpeta <código_proyecto> <carpeta>   ESCRIBE en la BD: solo con permiso del usuario
 #
@@ -113,6 +114,10 @@ remote() {
       [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh resolver <código> \"<solución>\" [\"<causa>\"]" >&2; return 1; }
       ref="$(task_ref "$2")" || return 1
       api PUT "tareas/$ref/resolucion" solucion "$3" causa "${4:-}" ;;
+    cancelar)
+      [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh cancelar <código> \"<motivo>\"" >&2; return 1; }
+      ref="$(task_ref "$2")" || return 1
+      api PUT "tareas/$ref/cancelacion" motivo "$3" ;;
     crear)
       [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh crear <proyecto> \"<título>\" [--tipo= --prioridad= --estado= --limite= --esperando-a= --descripcion= --dry-run]" >&2; return 1; }
       local campos=(proyecto "$2" titulo "$3")
@@ -135,7 +140,7 @@ remote() {
   esac
 }
 
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 
 if [[ -n "$API_URL" ]]; then
   TOKEN_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/claude-task-manager/{{TOKEN_NAME}}"
@@ -181,6 +186,9 @@ case "${1:-}" in
   resolver)
     [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh resolver <código> \"<solución>\" [\"<causa>\"]" >&2; exit 1; }
     artisan tasks:resolve "$2" "$3" --causa="${4:-}" ;;
+  cancelar)
+    [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh cancelar <código> \"<motivo>\"" >&2; exit 1; }
+    artisan tasks:cancel "$2" "$3" ;;
   crear)
     [[ -n "${2:-}" && -n "${3:-}" ]] || { echo "Uso: tareas.sh crear <proyecto> \"<título>\" [--tipo= --prioridad= --estado= --limite= --esperando-a= --descripcion= --dry-run]" >&2; exit 1; }
     shift

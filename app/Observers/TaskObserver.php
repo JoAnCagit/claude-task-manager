@@ -44,12 +44,10 @@ class TaskObserver
         }
 
         // «Resuelta» e «Implementada» cuentan como resueltas: pasar de una a otra conserva `resuelta_en`.
-        $closed = $task->estado?->isClosed() ?? false;
-        $wasClosed = $was?->isClosed() ?? false;
-
-        if ($closed && (! $wasClosed || ! $task->resuelta_en)) {
+        // «Cancelada» también cierra la tarea, pero no la resuelve.
+        if (in_array($task->estado, [TaskStatus::Resuelta, TaskStatus::Implementada], true)) {
             $task->resuelta_en ??= now();
-        } elseif (! $closed && $wasClosed) {
+        } elseif ($was?->isClosed() || $task->estado === TaskStatus::Cancelada) {
             $task->resuelta_en = null;
         }
 

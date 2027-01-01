@@ -62,10 +62,10 @@ class TaskForm
                 Textarea::make('causa')
                     ->label('Causa del problema')
                     ->rows(2)
-                    ->visible(fn (Get $get): bool => static::isClosed($get('estado')))
+                    ->visible(fn (Get $get): bool => static::isClosed($get('estado')) && ! static::isCanceled($get('estado')))
                     ->columnSpanFull(),
                 Textarea::make('solucion')
-                    ->label('Solución')
+                    ->label(fn (Get $get): string => static::isCanceled($get('estado')) ? 'Motivo de la cancelación' : 'Solución')
                     ->rows(3)
                     ->visible(fn (Get $get): bool => static::isClosed($get('estado')))
                     ->columnSpanFull(),
@@ -74,9 +74,17 @@ class TaskForm
 
     private static function isClosed(TaskStatus|string|null $estado): bool
     {
-        $estado = $estado instanceof TaskStatus ? $estado : TaskStatus::tryFrom((string) $estado);
+        return static::status($estado)?->isClosed() ?? false;
+    }
 
-        return $estado?->isClosed() ?? false;
+    private static function isCanceled(TaskStatus|string|null $estado): bool
+    {
+        return static::status($estado) === TaskStatus::Cancelada;
+    }
+
+    private static function status(TaskStatus|string|null $estado): ?TaskStatus
+    {
+        return $estado instanceof TaskStatus ? $estado : TaskStatus::tryFrom((string) $estado);
     }
 
     /** Qué clase de trabajo es (también lo usa la captura rápida). */

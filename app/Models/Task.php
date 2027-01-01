@@ -89,13 +89,28 @@ class Task extends Model
 
     /**
      * Marca la tarea como resuelta y guarda la causa y la solución; la descripción no se toca.
-     * Bloquea la fila para que, si dos personas la resuelven a la vez, solo cuente la primera.
      *
      * @return bool False si ya estaba cerrada (no se cambia nada).
      */
     public function resolve(string $solucion, ?string $causa = null): bool
     {
-        return DB::transaction(function () use ($solucion, $causa): bool {
+        return $this->close(TaskStatus::Resuelta, $solucion, $causa);
+    }
+
+    /**
+     * Marca la tarea como cancelada; el motivo se guarda en `solucion`.
+     *
+     * @return bool False si ya estaba cerrada (no se cambia nada).
+     */
+    public function cancel(string $motivo): bool
+    {
+        return $this->close(TaskStatus::Cancelada, $motivo);
+    }
+
+    /** Bloquea la fila para que, si dos personas la cierran a la vez, solo cuente la primera. */
+    private function close(TaskStatus $estado, string $solucion, ?string $causa = null): bool
+    {
+        return DB::transaction(function () use ($estado, $solucion, $causa): bool {
             static::query()->whereKey($this->getKey())->lockForUpdate()->first();
             $this->refresh();
 
@@ -106,7 +121,7 @@ class Task extends Model
             $this->causa = blank($causa) ? null : trim($causa);
             $this->solucion = trim($solucion);
             // `resuelta_en` y los campos de «esperando» los ajusta TaskObserver.
-            $this->estado = TaskStatus::Resuelta;
+            $this->estado = $estado;
 
             return $this->save();
         });

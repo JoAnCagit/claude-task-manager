@@ -120,7 +120,7 @@ class ListTasks extends ListRecords
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotIn('estado', TaskStatus::closedValues())),
         ];
 
-        foreach ([TaskStatus::Pendiente, TaskStatus::Esperando, TaskStatus::EnCurso, TaskStatus::Resuelta, TaskStatus::Implementada] as $status) {
+        foreach ([TaskStatus::Pendiente, TaskStatus::Esperando, TaskStatus::EnCurso, TaskStatus::Resuelta, TaskStatus::Implementada, TaskStatus::Cancelada] as $status) {
             $tabs[$status->value] = Tab::make($status->label())
                 ->badge(fn (): int => $this->countTasks(fn (Builder $query): Builder => $query->where('estado', $status->value)))
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('estado', $status->value));

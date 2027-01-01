@@ -24,6 +24,7 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Textarea;
 use Filament\Support\Enums\FontFamily;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -191,6 +192,27 @@ class TasksTable
                     ->requiresConfirmation()
                     ->visible(fn (Task $record): bool => $record->estado === TaskStatus::Resuelta)
                     ->action(fn (Task $record) => $record->update(['estado' => TaskStatus::Implementada])),
+                Action::make('cancelar')
+                    ->label('Cancelar tarea')
+                    ->modalDescription('La tarea se cierra sin hacerse; no se borra y puedes volver a abrirla cambiando su estado.')
+                    ->modalSubmitActionLabel('Cancelar tarea')
+                    ->modalCancelActionLabel('Volver')
+                    ->modalWidth(Width::Large)
+                    ->icon(Heroicon::OutlinedNoSymbol)
+                    ->iconButton()
+                    ->color('gray')
+                    ->authorize('update')
+                    ->visible(fn (Task $record): bool => ! $record->estado->isClosed())
+                    ->schema([
+                        Textarea::make('motivo')
+                            ->label('Motivo')
+                            ->helperText('Por ejemplo: «Fusionada con GES-12» o «El cliente ya no la necesita».')
+                            ->rows(2)
+                            ->autosize()
+                            ->required()
+                            ->autofocus(),
+                    ])
+                    ->action(fn (Task $record, array $data) => $record->cancel($data['motivo'])),
                 EditAction::make()->label('Editar')->modalHeading(fn (Task $record): string => "Editar tarea {$record->codigo}")->iconButton(),
                 DeleteAction::make()->label('Borrar')->iconButton(),
                 RestoreAction::make()->label('Restaurar')->iconButton(),
@@ -217,7 +239,7 @@ class TasksTable
                         ->color('success')
                         ->authorizeIndividualRecords('update')
                         ->requiresConfirmation()
-                        // Las ya implementadas no vuelven atrás.
+                        // Las ya implementadas no vuelven atrás y las canceladas no se hicieron.
                         ->action(fn (Collection $records) => $records
                             ->reject(fn (Task $task): bool => $task->estado->isClosed())
                             ->each(fn (Task $task) => $task->update(['estado' => TaskStatus::Resuelta])))
@@ -228,9 +250,10 @@ class TasksTable
                         ->authorizeIndividualRecords('update')
                         ->requiresConfirmation()
                         ->modalDescription('Confirma que ya están aplicadas en producción.')
-                        ->action(fn (Collection $records) => $records->each(
-                            fn (Task $task) => $task->update(['estado' => TaskStatus::Implementada]),
-                        ))
+                        // Las canceladas no se hicieron: no pueden estar en producción.
+                        ->action(fn (Collection $records) => $records
+                            ->reject(fn (Task $task): bool => $task->estado === TaskStatus::Cancelada)
+                            ->each(fn (Task $task) => $task->update(['estado' => TaskStatus::Implementada])))
                         ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()->label('Borrar seleccionadas'),
                     RestoreBulkAction::make()->label('Restaurar seleccionadas'),
@@ -330,7 +353,7 @@ class TasksTable
         ])->filter()->implode(' · ');
     }
 
-    /** «Hoy», «1 día», «12 días»…; si está resuelta, lo que tardó en resolverse. */
+    /** «Hoy», «1 día», «12 días»…; si está cerrada, su estado. */
     public static function ageLabel(Task $record): string
     {
         if ($record->estado->isClosed()) {
@@ -340,13 +363,13 @@ class TasksTable
         return static::daysText($record->ageDays()) ?? 'Hoy';
     }
 
-    /** Fecha de inicio y, en las cerradas, cuándo se resolvieron, cuánto tardaron y cuándo se implementaron. */
+    /** Fecha de inicio y, en las cerradas, cuándo se resolvieron, cuánto tardaron y cuándo se implementaron. De las canceladas no se guarda la fecha. */
     public static function ageTooltip(Task $record): string
     {
         $formatter = app(LocalDateTimeFormatter::class);
         $parts = ['Desde '.$formatter->format($record->fecha_inicio)];
 
-        if ($record->estado->isClosed()) {
+        if ($record->estado->isClosed() && $record->estado !== TaskStatus::Cancelada) {
             $days = static::daysText($record->ageDays());
 
             if ($record->resuelta_en) {

@@ -22,7 +22,7 @@ class ListTasks extends Command
         {--carpeta= : Solo las de los proyectos con esa carpeta del código}
         {--proyecto= : Solo las de un proyecto (código, id o nombre)}
         {--buscar= : Solo las que contienen el texto en el título o la descripción}
-        {--todas : Incluye las resueltas e implementadas}';
+        {--todas : Incluye las resueltas, implementadas y canceladas}';
 
     public function handle(TaskListing $listing): int
     {

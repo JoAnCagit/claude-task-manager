@@ -46,8 +46,8 @@ class TaskInfolist
                         ->view('filament.tasks.imagenes-modal', fn (Task $record): array => ['record' => $record]),
                 ]),
             // La resolución va siempre al final: cierra la historia de la tarea.
-            Section::make('Resolución')
-                ->icon(Heroicon::OutlinedCheckCircle)
+            Section::make(fn (Task $record): string => $record->estado === TaskStatus::Cancelada ? 'Cancelación' : 'Resolución')
+                ->icon(fn (Task $record): Heroicon => $record->estado === TaskStatus::Cancelada ? Heroicon::OutlinedNoSymbol : Heroicon::OutlinedCheckCircle)
                 ->compact()
                 ->visible(fn (Task $record): bool => filled($record->causa) || filled($record->solucion))
                 ->schema([
@@ -55,7 +55,7 @@ class TaskInfolist
                         ->label('Causa del problema')
                         ->visible(fn (Task $record): bool => filled($record->causa)),
                     static::text('solucion')
-                        ->label('Solución')
+                        ->label(fn (Task $record): string => $record->estado === TaskStatus::Cancelada ? 'Motivo' : 'Solución')
                         ->visible(fn (Task $record): bool => filled($record->solucion)),
                 ]),
             TextEntry::make('registro')
@@ -112,7 +112,9 @@ class TaskInfolist
                     ->formatStateUsing(fn (?Carbon $state): string => static::date($state)),
                 TextEntry::make('antiguedad')
                     ->label(fn (Task $record): string => $record->estado->isClosed() ? 'Tiempo de resolución' : 'Antigüedad')
-                    ->state(fn (Task $record): string => static::age($record)),
+                    ->state(fn (Task $record): string => static::age($record))
+                    // De las canceladas no se guarda la fecha: no hay tiempo de resolución que mostrar.
+                    ->visible(fn (Task $record): bool => $record->estado !== TaskStatus::Cancelada),
                 TextEntry::make('fecha_limite')
                     ->label('Fecha límite')
                     ->state(fn (Task $record): string => static::date($record->fecha_limite))

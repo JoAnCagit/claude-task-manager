@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ProjectFolderController;
+use App\Http\Controllers\Api\V1\TaskCancellationController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\TaskResolutionController;
 use App\Http\Controllers\Api\V1\TaskScreenshotController;
@@ -26,6 +27,7 @@ Route::prefix('v1')
         Route::post('tareas', [TaskController::class, 'store'])->name('tasks.store');
         Route::get('tareas/{tarea}', [TaskController::class, 'show'])->name('tasks.show');
         Route::put('tareas/{tarea}/resolucion', [TaskResolutionController::class, 'update'])->name('tasks.resolution.update');
+        Route::put('tareas/{tarea}/cancelacion', [TaskCancellationController::class, 'update'])->name('tasks.cancellation.update');
         Route::get('tareas/{tarea}/capturas/{numero}', [TaskScreenshotController::class, 'show'])
             ->whereNumber('numero')
             ->name('tasks.screenshots.show');

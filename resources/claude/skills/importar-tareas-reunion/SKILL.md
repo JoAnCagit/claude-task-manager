@@ -65,14 +65,15 @@ No hay campo nuevo ni estado «por confirmar»: la revisión del Doc ya es la co
 
 ## Regla de duplicados
 
-Compara contra **todas** las tareas del proyecto, también resueltas e implementadas (las borradas no salen en `todas`). Compara por significado, no solo por el título.
+Compara contra **todas** las tareas del proyecto, también resueltas, implementadas y canceladas (las borradas no salen en `todas`). Compara por significado, no solo por el título.
 
 - Coincide con una tarea **abierta**: omítela y muéstrala como «ya existe GES-12» (el código de la tarea).
 - Parece **ya resuelta o implementada**: no la crees. Muestra la coincidencia («parece ya resuelto en GES-123») y deja que el usuario decida entre reabrir (se hace a mano, esta skill no cambia estados), crear otra u omitir.
+- Coincide con una **cancelada**: no la crees sin preguntar. Muestra la coincidencia y su motivo; si se fusionó con otra, la que cuenta es esa otra.
 - Duda razonable: pregunta, no decidas.
 
 ## Reglas
 
-- La única escritura permitida es `$S crear`, y solo tras la confirmación del paso 7. Nada de `resolver`, `asignar-carpeta` ni otros cambios en la BD.
+- La única escritura permitida es `$S crear`, y solo tras la confirmación del paso 7. Nada de `resolver`, `cancelar`, `asignar-carpeta` ni otros cambios en la BD.
 - Primero simulación, después inserción real: si es la primera vez que se importa un Doc, ejecuta antes `--dry-run` de una tarea para comprobar que el proyecto y las opciones se resuelven bien.
 - No edites el Doc de checklist: solo se lee.

@@ -7,9 +7,10 @@ description: Consulta la BD del Gestor de tareas (claude-task-manager, donde el 
 
 El Gestor de tareas (`{{GESTOR}}`) es donde el usuario, o su equipo, apunta las tareas de todos sus proyectos. Esta skill las lee, prepara el plan para resolverlas **en el proyecto donde estás trabajando ahora** y, tarea a tarea y con la aprobación del usuario, las implementa, hace su commit y las marca como resueltas.
 
-En la BD solo se escribe en estos dos casos:
+En la BD solo se escribe en estos tres casos:
 
 - **Resolver una tarea** que el usuario ha aprobado (paso 9), con `$S resolver`: pasa el estado a «resuelta», guarda la causa del problema y la solución y pone la fecha de resolución.
+- **Cancelar una tarea** cuando el usuario lo pide expresamente (duplicada, fusionada con otra o descartada), con `$S cancelar`: pasa el estado a «cancelada» y guarda el motivo. No la borra. Si se fusiona con otra, comprueba antes que lo que solo decía ella está en la que se conserva, y nombra esa en el motivo.
 - **Asignar la carpeta** a un proyecto, cuando el usuario lo confirma (paso 1), con `$S asignar-carpeta`.
 
 Nada más: ni otros estados ni otros campos, salvo que el usuario lo pida expresamente.
@@ -31,12 +32,13 @@ $S proyectos            # proyectos (con su carpeta) y nº de tareas abiertas
 $S listar "<proyecto>"  # tareas abiertas de un proyecto (código, nombre exacto o id); sin argumento, todas
 $S ver <código>         # detalle: descripción completa y rutas absolutas de las capturas
 $S resolver <código> "<solución>" ["<causa>"]    # estado «resuelta» + causa y solución
+$S cancelar <código> "<motivo>"                  # estado «cancelada» + motivo (solo si el usuario lo pide)
 $S asignar-carpeta <código_proyecto> <carpeta>   # escribe projects.carpeta (solo con confirmación)
 ```
 
-El script funciona igual con el Gestor de tareas en este equipo (modo local: usa sus comandos de artisan) que en un servidor compartido por el equipo (modo remoto: usa su API con el acceso personal del usuario). Los comandos y los códigos de salida son los mismos, y las consultas devuelven JSON en ambos modos; `resolver` responde con un mensaje de texto en local y con JSON en remoto. El modo queda fijado al instalar la skill.
+El script funciona igual con el Gestor de tareas en este equipo (modo local: usa sus comandos de artisan) que en un servidor compartido por el equipo (modo remoto: usa su API con el acceso personal del usuario). Los comandos y los códigos de salida son los mismos, y las consultas devuelven JSON en ambos modos; `resolver` y `cancelar` responden con un mensaje de texto en local y con JSON en remoto. El modo queda fijado al instalar la skill.
 
-"Abiertas" = estado `pendiente`, `en curso` o `esperando` (las `resuelta`/`implementada` ya están cerradas).
+"Abiertas" = estado `pendiente`, `en curso` o `esperando` (las `resuelta`/`implementada`/`cancelada` ya están cerradas).
 
 ## Reparto del trabajo entre modelos
 

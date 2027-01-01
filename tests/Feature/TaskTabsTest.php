@@ -41,10 +41,10 @@ it('abre por defecto en "Sin resolver" mostrando solo las tareas abiertas', func
 it('muestra la cantidad de cada pestaña', function (): void {
     $tabs = Livewire::test(ListTasks::class)->instance()->getTabs();
 
-    expect(array_keys($tabs))->toBe(['sin-resolver', 'pendiente', 'esperando', 'en curso', 'resuelta', 'implementada', 'todas'])
+    expect(array_keys($tabs))->toBe(['sin-resolver', 'pendiente', 'esperando', 'en curso', 'resuelta', 'implementada', 'cancelada', 'todas'])
         ->and(collect($tabs)->map(fn ($tab) => $tab->getBadge())->all())->toBe([
             'sin-resolver' => '3', 'pendiente' => '2', 'esperando' => '0', 'en curso' => '1',
-            'resuelta' => '1', 'implementada' => '1', 'todas' => '5',
+            'resuelta' => '1', 'implementada' => '1', 'cancelada' => '0', 'todas' => '5',
         ]);
 });
 

@@ -42,7 +42,7 @@ class TaskExport
             'resuelta_en' => 'Resuelta el',
             'implementada_en' => 'Implementada el',
             'causa' => 'Causa del problema',
-            'solucion' => 'Solución',
+            'solucion' => 'Solución o motivo',
         ];
     }
 

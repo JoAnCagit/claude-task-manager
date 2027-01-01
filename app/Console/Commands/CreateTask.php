@@ -21,7 +21,7 @@ class CreateTask extends Command
         {titulo : Título de la tarea}
         {--tipo=funcionalidad : funcionalidad, correccion, refactorizacion, rendimiento, estilo, pruebas, documentacion o mantenimiento}
         {--prioridad=normal : baja, normal o alta}
-        {--estado=pendiente : pendiente, en curso, esperando, resuelta o implementada}
+        {--estado=pendiente : pendiente, en curso, esperando, resuelta, implementada o cancelada}
         {--limite= : Fecha límite, solo el día (por ejemplo 2026-12-31)}
         {--esperando-a= : A quién o a qué se espera (obligatorio con el estado esperando)}
         {--descripcion= : Descripción de la tarea}
