@@ -11,6 +11,7 @@ erDiagram
     users ||--o{ notifications : "recibe"
     users |o--o{ sessions : "inicia"
     users ||--o{ api_tokens : "conecta"
+    users |o--o{ tasks : "resuelve"
 
     organizations {
         bigint id PK
@@ -53,6 +54,8 @@ erDiagram
         text esperando_a "null"
         date esperando_desde "null"
         timestamp resuelta_en "null"
+        bigint resuelta_por FK "null, usuario que la resolvio"
+        varchar resuelta_por_nombre "null, quien la resolvio si no es usuario de aqui"
         timestamp implementada_en "null"
         timestamp vencida_avisada_en "null"
         text descripcion "null"
@@ -108,7 +111,7 @@ erDiagram
 
 El diagrama está escrito en [Mermaid](https://mermaid.js.org) y GitHub lo dibuja al abrir este archivo.
 
-**Cómo leerlo:** `PK` es la clave primaria, `FK` una clave foránea y `UK` un valor único. Entre comillas van el tamaño, el valor por defecto y si admite `null`; lo que no lo indica es obligatorio, salvo `created_at`, `updated_at` y `deleted_at`, que también admiten `null`. `||--o{` significa «uno a ninguno o varios», y `|o--o{`, que el lado del uno es opcional (una sesión puede no tener usuario). El diagrama no incluye las tablas internas de Laravel.
+**Cómo leerlo:** `PK` es la clave primaria, `FK` una clave foránea y `UK` un valor único. Entre comillas van el tamaño, el valor por defecto y si admite `null`; lo que no lo indica es obligatorio, salvo `created_at`, `updated_at` y `deleted_at`, que también admiten `null`. `||--o{` significa «uno a ninguno o varios», y `|o--o{`, que el lado del uno es opcional (una sesión puede no tener usuario, y una tarea, no tener quién la resolvió). El diagrama no incluye las tablas internas de Laravel.
 
 ## Tablas
 
@@ -136,7 +139,7 @@ El diagrama está escrito en [Mermaid](https://mermaid.js.org) y GitHub lo dibuj
 - **Nombre de usuario único.** El inicio de sesión acepta el correo o el nombre de usuario, por eso `users.name` tiene índice único, igual que `users.email`.
 - **Notificaciones de un usuario.** `notifications` es polimórfica (`notifiable_type`, `notifiable_id`) y no tiene FK hacia `users`: al eliminar un usuario, el modelo `User` borra sus notificaciones.
 - **Borrado lógico.** `organizations`, `projects` y `tasks` usan `deleted_at`: el registro se oculta y se puede restaurar. No se propaga: al eliminar un proyecto, sus tareas conservan `deleted_at` a `null`. Un proyecto eliminado sigue ocupando su `codigo`.
-- **Borrado definitivo.** Se propaga en cascada por las claves foráneas: organización → proyectos → tareas, y usuario → `api_tokens`. Los usuarios no tienen borrado lógico.
+- **Borrado definitivo.** Se propaga en cascada por las claves foráneas: organización → proyectos → tareas, y usuario → `api_tokens`. Las tareas que resolvió un usuario eliminado se conservan, con `resuelta_por` a `null` y su nombre en `resuelta_por_nombre`. Los usuarios no tienen borrado lógico.
 - **Sesiones sin FK.** `sessions.user_id` es solo un índice, como en la tabla estándar de Laravel.
 
 ## Fechas y horas
@@ -214,6 +217,8 @@ Con la aplicación en un servidor, el Claude Code de cada persona usa la API con
 
 - `esperando_desde` (solo fecha): se fija al pasar a «esperando» y se borra, junto con `esperando_a`, al salir de ese estado. Si el estado es «esperando», `esperando_a` es obligatorio. `esperando_a` es texto largo y admite saltos de línea, para cuando se espera una lista de cosas (una por línea); donde se muestra en una sola línea, `Task::waitingForSummary()` la une con comas.
 - `resuelta_en`: se fija al resolver la tarea (pasar a «resuelta» o directamente a «implementada») y se borra si se reabre. Pasar de «resuelta» a «implementada» lo conserva.
+- `resuelta_por`: usuario que resolvió la tarea. Se fija y se borra a la vez que `resuelta_en`, y pasar a «implementada» lo conserva. Es `null` en las resueltas antes de existir el campo y cuando no se sabe quién fue (por ejemplo, al resolver desde la terminal en una instalación con varios usuarios). Al sincronizar se empareja por el nombre del usuario.
+- `resuelta_por_nombre`: nombre de quien la resolvió cuando no es usuario de esta instalación: lo pone la importación si aquí no hay un usuario con ese nombre, y el borrado de un usuario en las tareas que resolvió. Se borra al reabrir la tarea. `Task::resolverName()` devuelve el nombre del usuario o, si no hay, este. Si la tarea ya existe sin quién la resolvió y el archivo trae la misma resolución, la importación completa el dato aunque el archivo no sea más reciente.
 - `implementada_en`: se fija al pasar a «implementada» y se borra al salir de ese estado.
 - `vencida_avisada_en`: la marca `tasks:notify-overdue` para avisar una sola vez de cada tarea vencida. Se borra si cambia `fecha_limite`.
 
@@ -228,6 +233,7 @@ Con la aplicación en un servidor, el Claude Code de cada persona usa la API con
 | `(project_id, organization_id)` | FK compuesta y tareas por proyecto |
 | `(project_id, numero)`, único | Evita números repetidos en un proyecto y busca por código (`GES-12`) |
 | `uuid`, único | Reconocer la tarea al sincronizar |
+| `(resuelta_por)` | FK a `users` |
 
 ## Índices de otras tablas
 

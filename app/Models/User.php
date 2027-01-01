@@ -24,10 +24,18 @@ class User extends Authenticatable implements FilamentUser, HasTenants
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasUtcTimestamps, Notifiable;
 
-    /** Las notificaciones no tienen clave foránea hacia el usuario: se borran con él. */
+    /** Las notificaciones no tienen clave foránea hacia el usuario: se borran con él. En las tareas que resolvió queda su nombre. */
     protected static function booted(): void
     {
-        static::deleting(fn (User $user) => $user->notifications()->delete());
+        static::deleting(function (User $user): void {
+            $user->notifications()->delete();
+
+            // Sin tocar `updated_at`: no es una modificación de la tarea.
+            Task::withTrashed()
+                ->where('resuelta_por', $user->getKey())
+                ->toBase()
+                ->update(['resuelta_por_nombre' => $user->getOriginal('name')]);
+        });
     }
 
     /**

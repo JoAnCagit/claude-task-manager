@@ -34,6 +34,7 @@ class TaskResource extends JsonResource
             'esperando_a' => $this->esperando_a,
             'esperando_desde' => $this->esperando_desde?->format('Y-m-d'),
             'resuelta_en' => $this->resuelta_en?->format($format),
+            'resuelta_por' => $this->resolverName(),
             'creada' => $this->created_at?->format($format),
             'actualizada' => $this->updated_at?->format($format),
             'descripcion' => $this->descripcion,

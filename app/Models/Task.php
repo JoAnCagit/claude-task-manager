@@ -33,7 +33,7 @@ class Task extends Model
 
     protected $fillable = [
         'organization_id', 'project_id', 'numero', 'titulo', 'tipo', 'fecha_inicio', 'prioridad', 'estado', 'fecha_limite',
-        'esperando_a', 'esperando_desde', 'resuelta_en', 'implementada_en', 'vencida_avisada_en', 'descripcion', 'causa', 'solucion', 'imagenes',
+        'esperando_a', 'esperando_desde', 'resuelta_en', 'resuelta_por', 'resuelta_por_nombre', 'implementada_en', 'vencida_avisada_en', 'descripcion', 'causa', 'solucion', 'imagenes',
     ];
 
     protected function casts(): array
@@ -90,11 +90,12 @@ class Task extends Model
     /**
      * Marca la tarea como resuelta y guarda la causa y la solución; la descripción no se toca.
      *
+     * @param  User|null  $user  Quién la resuelve (por defecto, quien tiene la sesión iniciada).
      * @return bool False si ya estaba cerrada (no se cambia nada).
      */
-    public function resolve(string $solucion, ?string $causa = null): bool
+    public function resolve(string $solucion, ?string $causa = null, ?User $user = null): bool
     {
-        return $this->close(TaskStatus::Resuelta, $solucion, $causa);
+        return $this->close(TaskStatus::Resuelta, $solucion, $causa, $user);
     }
 
     /**
@@ -108,9 +109,9 @@ class Task extends Model
     }
 
     /** Bloquea la fila para que, si dos personas la cierran a la vez, solo cuente la primera. */
-    private function close(TaskStatus $estado, string $solucion, ?string $causa = null): bool
+    private function close(TaskStatus $estado, string $solucion, ?string $causa = null, ?User $user = null): bool
     {
-        return DB::transaction(function () use ($estado, $solucion, $causa): bool {
+        return DB::transaction(function () use ($estado, $solucion, $causa, $user): bool {
             static::query()->whereKey($this->getKey())->lockForUpdate()->first();
             $this->refresh();
 
@@ -120,7 +121,8 @@ class Task extends Model
 
             $this->causa = blank($causa) ? null : trim($causa);
             $this->solucion = trim($solucion);
-            // `resuelta_en` y los campos de «esperando» los ajusta TaskObserver.
+            $this->resuelta_por = $user?->getKey();
+            // `resuelta_en`, `resuelta_por` (si no se indica) y los campos de «esperando» los ajusta TaskObserver.
             $this->estado = $estado;
 
             return $this->save();
@@ -187,6 +189,18 @@ class Task extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class)->withTrashed();
+    }
+
+    /** Usuario que la resolvió; null si no está resuelta, no se sabe o no es usuario de aquí (ver `resolverName()`). */
+    public function resolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resuelta_por');
+    }
+
+    /** Nombre de quien la resolvió, aunque no sea usuario de esta instalación. */
+    public function resolverName(): ?string
+    {
+        return $this->resolvedBy?->name ?? $this->resuelta_por_nombre;
     }
 
     public function isOverdue(?Carbon $now = null): bool

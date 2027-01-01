@@ -35,6 +35,7 @@ class TaskSummaryResource extends JsonResource
             'tiene_descripcion' => filled($this->descripcion),
             'total_capturas' => count($this->imagenes ?? []),
             'resuelta_en' => $this->when($this->estado->isClosed(), fn (): ?string => $this->resuelta_en?->format(self::DATE_TIME)),
+            'resuelta_por' => $this->when($this->estado->isClosed(), fn (): ?string => $this->resolverName()),
             'solucion' => $this->when($this->estado->isClosed(), $this->solucion),
         ];
     }

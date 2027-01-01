@@ -109,7 +109,7 @@ Clasifica cada tarea antes de repartirla:
    - Si la tarea no era un problema (una funcionalidad nueva, documentación…) y no hay causa que explicar, omite el tercer argumento: solo se guarda la solución.
    - Nunca menciones los tests (ni que se añadieron ni que pasan): al usuario no le interesan ahí.
    - El comando también pone la fecha de resolución.
-   - Si responde que la tarea **ya está resuelta**, otra persona del equipo se adelantó: no insistas. Lee su solución con `$S ver <código>` y cuéntaselo al usuario.
+   - Si responde que la tarea **ya está resuelta**, otra persona del equipo se adelantó: no insistas. Lee su solución y quién la resolvió (`resuelta_por`) con `$S ver <código>` y cuéntaselo al usuario.
    - «Resuelta» significa hecha pero aún no en producción. No la pases a «Implementada»: eso lo decide el usuario al desplegar.
 
 10. **Siguiente tarea.** Informa en una línea (`CÓDIGO resuelta, commit <hash>`) y **continúa directamente** con la siguiente tarea del plan, volviendo al paso 7: la aprobación del usuario vale también para seguir. Si no quedan más, termina con un resumen de las tareas resueltas y sus commits.

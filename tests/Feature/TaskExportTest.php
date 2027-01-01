@@ -227,12 +227,12 @@ it('exporta cada tarea con etiquetas legibles y fechas en la zona horaria de la 
         'fecha_limite' => Carbon::parse('2026-12-23 03:00', 'UTC'),
         'resuelta_en' => Carbon::parse('2026-12-20 15:30', 'UTC'),
         'solucion' => 'Se corrigió la sesión.',
-    ])->setRelation('project', Project::make(['nombre' => 'Proyecto A', 'codigo' => 'PRA']));
+    ])->setRelation('project', Project::make(['nombre' => 'Proyecto A', 'codigo' => 'PRA']))->setRelation('resolvedBy', User::make(['name' => 'Ana']));
 
     $export = app(TaskExport::class);
 
     expect($export->row($task, array_keys($export->columns())))->toBe([
         'PRA-7', 'Arreglar el login', null, 'Proyecto A', 'Corrección de error', 'Resuelta', 'Alta', null,
-        '01/12/2026', '22/12/2026', '20/12/2026 10:30', null, null, 'Se corrigió la sesión.',
+        '01/12/2026', '22/12/2026', '20/12/2026 10:30', 'Ana', null, null, 'Se corrigió la sesión.',
     ]);
 });

@@ -40,6 +40,7 @@ class TaskExport
             'fecha_inicio' => 'Fecha de inicio',
             'fecha_limite' => 'Fecha límite',
             'resuelta_en' => 'Resuelta el',
+            'resuelta_por' => 'Resuelta por',
             'implementada_en' => 'Implementada el',
             'causa' => 'Causa del problema',
             'solucion' => 'Solución o motivo',
@@ -70,7 +71,7 @@ class TaskExport
     }
 
     /**
-     * @param  iterable<Task>  $tasks  Con el proyecto ya cargado, para no hacer una consulta por tarea.
+     * @param  iterable<Task>  $tasks  Con el proyecto y quién la resolvió ya cargados, para no hacer una consulta por tarea.
      * @param  array<int, string>  $columns  Claves de `columns()`.
      * @param  string  $title  Qué se exporta (organización, proyecto, pestaña…); va en la cabecera del PDF.
      */
@@ -108,6 +109,7 @@ class TaskExport
             'fecha_inicio' => $task->fecha_inicio?->format('d/m/Y'),
             'fecha_limite' => $this->localDate($task->fecha_limite, 'd/m/Y'),
             'resuelta_en' => $this->localDate($task->resuelta_en, 'd/m/Y H:i'),
+            'resuelta_por' => $task->resolverName(),
             'implementada_en' => $this->localDate($task->implementada_en, 'd/m/Y H:i'),
             'causa' => $task->causa,
             'solucion' => $task->solucion,

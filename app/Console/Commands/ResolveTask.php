@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Task;
+use App\Models\User;
 use Illuminate\Console\Attributes\AsCommand;
 use Illuminate\Console\Command;
 
@@ -32,7 +33,10 @@ class ResolveTask extends Command
             return self::FAILURE;
         }
 
-        if (! $task->resolve($solucion, $this->option('causa'))) {
+        // En la terminal no hay sesión: solo se sabe quién la resuelve si la instalación es de una única persona.
+        $users = User::query()->limit(2)->get();
+
+        if (! $task->resolve($solucion, $this->option('causa'), $users->count() === 1 ? $users->first() : null)) {
             $this->error("La tarea {$task->codigo} ya está «{$task->estado->label()}».");
 
             return self::FAILURE;

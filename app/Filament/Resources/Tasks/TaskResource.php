@@ -51,7 +51,7 @@ class TaskResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['organization', 'project']);
+        return parent::getEloquentQuery()->with(['organization', 'project', 'resolvedBy']);
     }
 
     public static function getPages(): array

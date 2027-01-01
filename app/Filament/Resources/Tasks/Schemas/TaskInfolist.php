@@ -137,6 +137,11 @@ class TaskInfolist
                     ->formatStateUsing(fn (?Carbon $state): string => static::date($state))
                     ->color('success')
                     ->visible(fn (Task $record): bool => $record->resuelta_en !== null),
+                TextEntry::make('resuelta_por')
+                    ->label('Resuelta por')
+                    ->state(fn (Task $record): ?string => $record->resolverName())
+                    ->placeholder('Sin registrar')
+                    ->visible(fn (Task $record): bool => $record->resuelta_en !== null),
                 TextEntry::make('implementada_en')
                     ->label('Implementada el')
                     ->formatStateUsing(fn (?Carbon $state): string => static::date($state))

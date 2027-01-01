@@ -36,7 +36,7 @@ class TaskListing
      */
     public function tasks(?string $folder = null, ?string $project = null, ?string $search = null, bool $includeClosed = false): Collection
     {
-        $query = Task::query()->accessible()->with('project');
+        $query = Task::query()->accessible()->with(['project', 'resolvedBy']);
 
         if (filled($folder)) {
             $folder = Project::normalizeFolder($folder);

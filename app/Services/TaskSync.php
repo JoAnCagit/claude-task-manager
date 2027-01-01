@@ -11,7 +11,9 @@ use App\Enums\TaskType;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,6 +60,7 @@ class TaskSync
 
         foreach ($projects as $project) {
             $tasks = Task::query()
+                ->with('resolvedBy')
                 ->where('project_id', $project->id)
                 ->when($sinceStorage, fn ($query) => $query->where('updated_at', '>=', $sinceStorage))
                 ->orderBy('id')
@@ -91,6 +94,8 @@ class TaskSync
                     'esperando_a' => $task->esperando_a,
                     'esperando_desde' => $task->esperando_desde?->format('Y-m-d'),
                     'resuelta_en' => $this->toIso($task->resuelta_en),
+                    // Por su nombre, que es único: el id cambia de una instalación a otra.
+                    'resuelta_por' => $task->resolverName(),
                     'implementada_en' => $this->toIso($task->implementada_en),
                     'descripcion' => $task->descripcion,
                     'causa' => $task->causa,
@@ -427,12 +432,18 @@ class TaskSync
         }
 
         if (! $this->isNewer($data, $task)) {
-            $result['tasks_unchanged']++;
+            $result[$this->fillMissingResolver($task, $attributes) ? 'tasks_updated' : 'tasks_unchanged']++;
 
             return;
         }
 
         $task->fill([...$attributes, 'project_id' => $project->id]);
+
+        // Si el archivo no dice quién la resolvió y es la misma resolución, se conserva el dato local.
+        if ($task->resuelta_por === null && $task->resuelta_por_nombre === null && $task->resuelta_en !== null && ! $task->isDirty('resuelta_en')) {
+            $task->resuelta_por = $task->getOriginal('resuelta_por');
+            $task->resuelta_por_nombre = $task->getOriginal('resuelta_por_nombre');
+        }
 
         // Al cambiar de proyecto, el número que tenía puede ser de otra tarea.
         if ($task->isDirty('project_id')) {
@@ -500,11 +511,56 @@ class TaskSync
             'esperando_a' => $data['esperando_a'] ?? null,
             'esperando_desde' => $this->parseDay($data['esperando_desde'] ?? null),
             'resuelta_en' => $this->parseDate($data['resuelta_en'] ?? null),
+            ...$this->resolverAttributes($status, $data['resuelta_por'] ?? null),
             'implementada_en' => $this->parseDate($data['implementada_en'] ?? null),
             'descripcion' => $data['descripcion'] ?? null,
             'causa' => $data['causa'] ?? null,
             'solucion' => $data['solucion'] ?? null,
         ];
+    }
+
+    /**
+     * Quién la resolvió, según el archivo: el usuario de aquí con ese nombre o, si no existe, solo el nombre.
+     *
+     * @return array{resuelta_por: int|null, resuelta_por_nombre: string|null}
+     */
+    protected function resolverAttributes(TaskStatus $status, mixed $name): array
+    {
+        $isResolved = in_array($status, [TaskStatus::Resuelta, TaskStatus::Implementada], true);
+
+        if (! $isResolved || ! $this->isText($name, self::MAX_STRING, required: true)) {
+            return ['resuelta_por' => null, 'resuelta_por_nombre' => null];
+        }
+
+        $userId = User::query()->where('name', $name)->value('id');
+
+        return ['resuelta_por' => $userId, 'resuelta_por_nombre' => $userId ? null : $name];
+    }
+
+    /**
+     * Completa quién resolvió la tarea si aquí no consta y el archivo trae la misma resolución, aunque no sea más reciente.
+     * No toca `updated_at`: no es una modificación de la tarea.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return bool True si se ha completado.
+     */
+    protected function fillMissingResolver(Task $task, array $attributes): bool
+    {
+        $resolver = Arr::only($attributes, ['resuelta_por', 'resuelta_por_nombre']);
+
+        if (
+            $task->resuelta_en === null
+            || $task->resuelta_por !== null
+            || $task->resuelta_por_nombre !== null
+            || array_filter($resolver) === []
+            || $this->toIso($task->resuelta_en) !== $this->toIso($attributes['resuelta_en'])
+        ) {
+            return false;
+        }
+
+        DB::table('tasks')->where('id', $task->id)->update($resolver);
+
+        return true;
     }
 
     /**

@@ -126,6 +126,18 @@ class TasksTable
                     ->tooltip(fn (Task $record): ?string => mb_strlen((string) $record->waitingForSummary()) > 22
                         ? $record->esperando_a
                         : null),
+                TextColumn::make('resuelta_por')
+                    ->label('Resuelta por')
+                    ->state(fn (Task $record): ?string => $record->resolverName())
+                    ->placeholder('—')
+                    // El nombre puede venir del usuario o, si no es de esta instalación, de la propia tarea.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query
+                        ->whereHas('resolvedBy', fn (Builder $user) => $user->whereLike('name', '%'.addcslashes($search, '%_\\').'%'))
+                        ->orWhereLike('resuelta_por_nombre', '%'.addcslashes($search, '%_\\').'%'))
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderByRaw(
+                        'coalesce((select name from users where users.id = tasks.resuelta_por), resuelta_por_nombre) '.($direction === 'desc' ? 'desc' : 'asc'),
+                    ))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('fecha_inicio')
                     ->label('Antigüedad')
                     ->toggleable(isToggledHiddenByDefault: true)
@@ -273,7 +285,7 @@ class TasksTable
             ->modalWidth(Width::Large)
             ->schema(static::exportColumnsForm($format))
             ->action(fn (array $data, $livewire): StreamedResponse => app(TaskExport::class)->download(
-                $livewire->getTableQueryForExport()->with('project')->lazy(),
+                $livewire->getTableQueryForExport()->with(['project', 'resolvedBy'])->lazy(),
                 $format,
                 static::rememberExportColumns($format, $data['columnas']),
                 static::exportFileName(),
@@ -291,7 +303,7 @@ class TasksTable
             ->modalWidth(Width::Large)
             ->schema(static::exportColumnsForm($format))
             ->action(fn (array $data, Collection $records): StreamedResponse => app(TaskExport::class)->download(
-                $records->load('project'),
+                $records->load(['project', 'resolvedBy']),
                 $format,
                 static::rememberExportColumns($format, $data['columnas']),
                 static::exportFileName(),

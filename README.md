@@ -27,7 +27,7 @@ La idea de fondo es sencilla: **qué tengo pendiente, qué está resuelto y de q
 - **Organizaciones** separadas (cada una con su nombre y color), con un selector en la barra superior para cambiar entre ellas.
 - **Proyectos** con sus tareas pendientes, atrasadas, resueltas e implementadas.
 - **Tareas** con prioridad, tipo, fecha de inicio y fecha límite, descripción y capturas de pantalla.
-- **Estados:** Pendiente → En curso → Esperando → Resuelta → Implementada. En «Esperando» se indica de quién o de qué depende y se cuentan los días de espera. Al resolver se registran la *causa del problema* y la *solución*. Las que no se van a hacer (duplicadas, fusionadas o descartadas) pasan a **Cancelada** con su *motivo*, sin borrarlas.
+- **Estados:** Pendiente → En curso → Esperando → Resuelta → Implementada. En «Esperando» se indica de quién o de qué depende y se cuentan los días de espera. Al resolver se registran quién la resolvió, la *causa del problema* y la *solución*. Las que no se van a hacer (duplicadas, fusionadas o descartadas) pasan a **Cancelada** con su *motivo*, sin borrarlas.
 - **Resumen:** atrasadas, vencen hoy, próximos días y lo que lleva tiempo esperando.
 - **Tablero kanban:** arrastra las tarjetas entre columnas (en móvil, con el menú «Mover a…»).
 - **Captura rápida** con `Alt+N` desde cualquier página.
