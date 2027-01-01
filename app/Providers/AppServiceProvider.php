@@ -11,6 +11,7 @@ use App\Observers\TaskObserver;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
@@ -42,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureApi();
         $this->configureFormModals();
+        $this->configureNotifications();
         ModalComponent::closedByClickingAway(false);
 
         Project::observe(ProjectObserver::class);
@@ -58,6 +60,16 @@ class AppServiceProvider extends ServiceProvider
 
         Route::bind('tarea', fn (string $reference): Task => Task::findByReference($reference, Task::query()->accessible())
             ?? abort(404, "No existe la tarea {$reference}."));
+    }
+
+    /**
+     * Los avisos de éxito se cierran a los 3 segundos; el resto, a los 6 que trae Filament.
+     * Los que fijan su propia duración (por ejemplo, los persistentes) la conservan.
+     */
+    private function configureNotifications(): void
+    {
+        Notification::configureUsing(fn (Notification $notification) => $notification
+            ->duration(fn (): int => $notification->getStatus() === 'success' ? 3000 : 6000));
     }
 
     /** Crear/editar siempre en modal, con un ancho proporcional al número de campos del formulario. */
