@@ -13,7 +13,7 @@ use Illuminate\Validation\Rules\Password;
 
 /**
  * Edición del perfil propio en una ventana modal, desde el menú de usuario.
- * Para cambiar el correo o la contraseña se pide la contraseña actual.
+ * La contraseña es opcional: en blanco no se valida ni se guarda. Solo para cambiarla se pide la actual.
  */
 class EditProfileAction extends Action
 {
@@ -50,8 +50,7 @@ class EditProfileAction extends Action
                     ->email()
                     ->required()
                     ->maxLength(255)
-                    ->unique(ignoreRecord: true)
-                    ->live(onBlur: true),
+                    ->unique(ignoreRecord: true),
                 TextInput::make('password')
                     ->label('Nueva contraseña')
                     ->helperText('Déjala en blanco para mantener la actual.')
@@ -71,13 +70,13 @@ class EditProfileAction extends Action
                     ->visible(fn (Get $get): bool => filled($get('password'))),
                 TextInput::make('currentPassword')
                     ->label('Contraseña actual')
-                    ->helperText('Hace falta para cambiar el correo o la contraseña.')
+                    ->helperText('Hace falta para cambiar la contraseña.')
                     ->password()
                     ->revealable()
                     ->autocomplete('current-password')
                     ->required()
                     ->currentPassword()
-                    ->visible(fn (Get $get, User $record): bool => filled($get('password')) || $get('email') !== $record->email),
+                    ->visible(fn (Get $get): bool => filled($get('password'))),
             ])
             ->action(function (User $record, array $data): void {
                 $record->name = $data['name'];

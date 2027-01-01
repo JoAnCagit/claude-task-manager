@@ -26,15 +26,18 @@ it('el menú de usuario abre el perfil en una ventana modal con los datos actual
         ->assertSchemaStateSet(['name' => 'ana', 'email' => 'ana@example.com']);
 });
 
-it('cambia el nombre sin pedir la contraseña actual', function (): void {
+it('con la contraseña en blanco guarda el nombre y el correo sin pedirla ni cambiarla', function (): void {
     Livewire::test(Topbar::class)
-        ->callAction('profile', ['name' => 'anita'])
+        ->callAction('profile', ['name' => 'anita', 'email' => 'otra@example.com', 'password' => ''])
         ->assertHasNoErrors();
 
-    expect($this->user->fresh()->name)->toBe('anita');
+    $user = $this->user->fresh();
+    expect($user->name)->toBe('anita')
+        ->and($user->email)->toBe('otra@example.com')
+        ->and(Hash::check('Actual1234', $user->password))->toBeTrue();
 });
 
-it('para cambiar el correo o la contraseña pide la contraseña actual correcta', function (array $data): void {
+it('para cambiar la contraseña pide la contraseña actual correcta', function (array $data): void {
     Livewire::test(Topbar::class)
         ->callAction('profile', $data)
         ->assertHasActionErrors(['currentPassword']);
@@ -43,9 +46,8 @@ it('para cambiar el correo o la contraseña pide la contraseña actual correcta'
     expect($user->email)->toBe('ana@example.com')
         ->and(Hash::check('Actual1234', $user->password))->toBeTrue();
 })->with([
-    'correo sin contraseña actual' => [['email' => 'otra@example.com']],
-    'correo con contraseña actual errónea' => [['email' => 'otra@example.com', 'currentPassword' => 'mala']],
-    'contraseña sin contraseña actual' => [['password' => 'Nueva12345', 'passwordConfirmation' => 'Nueva12345']],
+    'sin contraseña actual' => [['email' => 'otra@example.com', 'password' => 'Nueva12345', 'passwordConfirmation' => 'Nueva12345']],
+    'con contraseña actual errónea' => [['email' => 'otra@example.com', 'password' => 'Nueva12345', 'passwordConfirmation' => 'Nueva12345', 'currentPassword' => 'mala']],
 ]);
 
 it('cambia el correo y la contraseña sin cerrar la sesión', function (): void {
@@ -78,4 +80,10 @@ it('quien tiene una contraseña provisional no ve el perfil', function (): void 
     $this->user->forceFill(['must_change_password' => true])->save();
 
     Livewire::test(Topbar::class)->assertActionDoesNotExist('profile');
+});
+
+it('el menú de usuario muestra arriba el nombre y el correo', function (): void {
+    $this->get(Filament::getUrl($this->organization))
+        ->assertOk()
+        ->assertSeeInOrder(['fi-user-menu-identity-name">ana<', 'fi-user-menu-identity-email">ana@example.com<', 'Perfil', 'fi-theme-switcher'], false);
 });

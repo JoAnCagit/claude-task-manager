@@ -40,7 +40,8 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login(Login::class)
             ->userMenuItems([
-                'profile' => EditProfileAction::make(),
+                // Orden negativo: el perfil va arriba del todo, antes del selector de tema.
+                'profile' => EditProfileAction::make()->sort(-1),
             ])
             ->breadcrumbs(false)
             ->maxContentWidth(Width::Full)
@@ -70,6 +71,10 @@ class AdminPanelProvider extends PanelProvider
                     : '',
             )
             ->renderHook(
+                PanelsRenderHook::USER_MENU_PROFILE_BEFORE,
+                fn (): string => view('filament.hooks.user-menu-identity')->render(),
+            )
+            ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn (): string => '<style>'.static::tenantTopbarCss().'
                     .fi-sidebar { background-color: var(--gray-100); }
@@ -84,6 +89,12 @@ class AdminPanelProvider extends PanelProvider
                     .dark .fi-sidebar-group-btn { background-color: rgba(255,255,255,.07); }
                     .fi-page-header-main-ctn { padding-top: 1rem; row-gap: 1rem; }
                     .fi-header-subheading { max-width: none; }
+                    .fi-user-menu-identity { padding: .5rem; margin-bottom: .25rem; border-bottom: 1px solid var(--gray-200); font-size: .875rem; line-height: 1.25rem; overflow-wrap: anywhere; }
+                    .fi-user-menu-identity-name { font-weight: 600; color: var(--gray-950); }
+                    .fi-user-menu-identity-email { font-size: .8125rem; color: var(--gray-500); }
+                    .dark .fi-user-menu-identity { border-color: rgba(255,255,255,.1); }
+                    .dark .fi-user-menu-identity-name { color: #fff; }
+                    .dark .fi-user-menu-identity-email { color: var(--gray-400); }
                     .fi-main { padding-inline: 1rem; }
                     .fi-resumen-page .fi-wi { gap: 1.75rem; }
                     .fi-resumen-page .fi-wi-stats-overview .fi-sc-has-gap { gap: 1rem; }
